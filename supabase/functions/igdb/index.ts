@@ -28,9 +28,14 @@ const PLATEFORMES: Record<string, number> = { ps2: 8, wii: 5 };
 const MAX_TITRES = 10;   // au plus 10 titres par appel (IGDB limite à 4 requêtes par seconde)
 
 // SÉCURITÉ : les sites qui ont le droit d'appeler cette fonction depuis un navigateur (CORS).
-// Un autre site ne pourra pas l'utiliser. Quand le site sera en ligne (GitHub Pages),
-// ajoute son adresse ici (ex. "https://ton-pseudo.github.io") puis redéploie.
-const ORIGINES = ["http://127.0.0.1:5500", "http://localhost:5500"];
+// Un autre site ne pourra pas l'utiliser. Une "origine", c'est seulement le début de l'adresse
+// (protocole + nom du site), sans le chemin : "/RetroCollection/" n'en fait pas partie.
+// Après chaque changement de cette liste, il faut redéployer la fonction.
+const ORIGINES = [
+  "https://claymanfr.github.io",   // le site en ligne (GitHub Pages)
+  "http://127.0.0.1:5500",         // Live Server, pour travailler sur ton ordinateur
+  "http://localhost:5500",
+];
 
 // Le navigateur demande d'abord la permission d'appeler la fonction depuis ton site (CORS)
 function cors(req: Request) {
