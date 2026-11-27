@@ -83,6 +83,12 @@ const Igdb = {
     this.sauverCache(consoleId);
   },
 
+  /* Oublie ce qu'on sait d'un jeu (pour redemander à IGDB) */
+  oublier(titre, consoleId = Machine.id) {
+    delete this.cache(consoleId)[normaliser(titre)];
+    this.sauverCache(consoleId);
+  },
+
   /* Les infos d'UN jeu : depuis le cache, sinon on les demande */
   async infos(titre, consoleId = Machine.id) {
     const deja = this.connu(titre, consoleId);
@@ -146,7 +152,12 @@ async function afficherInfosIgdb(zone, jeu, estToujoursOuvert) {
     if (!estToujoursOuvert()) return;
   }
   if (!infos) {
-    zone.innerHTML = `<p class="igdb__vide">Ce jeu n'a pas été trouvé sur IGDB.</p>`;
+    zone.innerHTML = `<p class="igdb__vide">Ce jeu n'a pas été trouvé sur IGDB.
+      <button type="button" class="lien" data-igdb-reessayer>Réessayer</button></p>`;
+    zone.querySelector("[data-igdb-reessayer]").addEventListener("click", () => {
+      Igdb.oublier(jeu.titre);
+      afficherInfosIgdb(zone, jeu, estToujoursOuvert);
+    });
     return;
   }
 

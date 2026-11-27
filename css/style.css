@@ -595,6 +595,7 @@ select.champ option { background: var(--option-fond, #0c1230); }
 #detail-igdb:empty { display: none; }
 .igdb { margin: -6px 0 20px; display: flex; flex-direction: column; gap: 10px; }
 .igdb__vide { margin: -6px 0 18px; color: var(--gris); font-size: 14px; }
+.igdb__vide .lien { padding: 0 0 0 6px; font-size: 14px; }
 .igdb__genres { display: flex; flex-wrap: wrap; gap: 6px; }
 .puce-genre {
   padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600;

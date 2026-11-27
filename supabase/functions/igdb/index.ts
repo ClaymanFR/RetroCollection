@@ -163,16 +163,57 @@ Deno.serve(async (req: Request) => {
     };
 
     // IGDB accepte 4 requêtes par seconde : on envoie les titres par groupes de 4, une seconde d'écart
+    const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
     const reponses: { requete: string; jeux: JeuIgdb[] }[] = [];
     for (let i = 0; i < titres.length; i += 4) {
-      if (i > 0) await new Promise(r => setTimeout(r, 1000));
+      if (i > 0) await pause(1000);
       reponses.push(...await Promise.all(titres.slice(i, i + 4).map(chercher)));
     }
 
-    const resultats = titres.map((titre, i) => {
-      const jeu = meilleur(titre, reponses[i].jeux);
-      return { titre, jeu: jeu ? simplifier(jeu, plateforme) : null };
-    });
+    const choix = titres.map((titre, i) => meilleur(titre, reponses[i].jeux));
+
+    // DEUXIÈME CHANCE : les titres traduits. La recherche d'IGDB ne regarde que le nom principal
+    // (souvent anglais) : "La Revanche des Sith" ne trouve pas "Revenge of the Sith". Mais IGDB
+    // connaît aussi les noms des autres pays (alternative_names, game_localizations).
+    // On y cherche la fin du titre (après le dernier ":"), sans les accents du début qui
+    // pourraient différer ("Episode" / "Épisode").
+    const traduire = async (titre: string): Promise<JeuIgdb | null> => {
+      const morceaux = titre.split(/\s*:\s*|\s+-\s+/);
+      const fin = morceaux[morceaux.length - 1];
+      const fragment = (fin.split(" ").length >= 2 && fin.length >= 6 ? fin : titre).replace(/["\\]/g, " ");
+      const noms: { game: number; name: string }[] = [];
+      for (const endpoint of ["alternative_names", "game_localizations"]) {
+        await pause(260);
+        const rep = await fetch("https://api.igdb.com/v4/" + endpoint, {
+          method: "POST", headers: entetes, body: `fields game, name; where name ~ *"${fragment}"*; limit 50;`,
+        });
+        if (rep.ok) noms.push(...(await rep.json()).filter((n: JeuIgdb) => n.game && n.name));
+      }
+      if (!noms.length) return null;
+      // Les jeux qui portent ce nom ET qui existent sur la bonne console
+      await pause(260);
+      const ids = [...new Set(noms.map(n => n.game))].slice(0, 50);
+      const rep = await fetch("https://api.igdb.com/v4/games", {
+        method: "POST", headers: entetes,
+        body: `fields ${CHAMPS}; where id = (${ids.join(",")}) & platforms = (${plateforme}); limit 50;`,
+      });
+      if (!rep.ok) return null;
+      const jeux: JeuIgdb[] = await rep.json();
+      // On garde celui dont un nom traduit ressemble le plus au titre demandé
+      let meilleurJeu = null, score = 0.5;
+      for (const j of jeux) {
+        for (const n of noms.filter(n => n.game === j.id)) {
+          const s = ressemblance(titre, n.name);
+          if (s > score) { meilleurJeu = j; score = s; }
+        }
+      }
+      return meilleurJeu;
+    };
+    for (let i = 0; i < titres.length; i++) {
+      if (!choix[i]) choix[i] = await traduire(titres[i]).catch(() => null);
+    }
+
+    const resultats = titres.map((titre, i) => ({ titre, jeu: choix[i] ? simplifier(choix[i], plateforme) : null }));
     // Mode diagnostic ({ debug: true }) : on renvoie aussi les requêtes et les noms trouvés par IGDB
     if (corps.debug) {
       return repondre({ resultats, diagnostic: reponses.map(r => ({ requete: r.requete, trouves: r.jeux.map(j => j.name) })) });
