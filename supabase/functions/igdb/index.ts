@@ -1,0 +1,184 @@
+// =====================================================================
+// supabase/functions/igdb/index.ts — l'intermédiaire entre ton site et IGDB
+// ---------------------------------------------------------------------
+// Une "Edge Function" est un petit programme qui tourne sur les serveurs de
+// Supabase (pas dans le navigateur). On en a besoin pour deux raisons :
+//   1. IGDB demande un SECRET (celui de ton application Twitch). Il ne peut
+//      pas être dans le site, qui sera public sur GitHub. Ici, il est lu dans
+//      les "secrets" de Supabase : Deno.env.get("IGDB_CLIENT_SECRET").
+//   2. IGDB refuse les appels qui viennent directement d'un navigateur.
+//
+//   ton site ──(connecté)──▶ cette fonction ──(avec le secret)──▶ IGDB
+//
+// Ce fichier est en TypeScript : du JavaScript où l'on écrit aussi le TYPE
+// des variables (": string", ": number"...). Ça aide à repérer les erreurs.
+// Il tourne avec Deno (un cousin de Node.js), d'où "Deno.serve" et "Deno.env".
+//
+// Ce que la fonction accepte (en POST, en JSON) :
+//   { "console": "ps2" ou "wii", "titres": ["Ico", "Okami", ...] }   (10 titres max)
+// Ce qu'elle renvoie :
+//   { "resultats": [ { "titre": "Ico", "jeu": { nom, annee, genres, ... } ou null }, ... ] }
+//
+// Elle n'accepte QUE les utilisateurs connectés : un inconnu ne peut pas
+// épuiser ton quota IGDB (4 requêtes par seconde).
+// =====================================================================
+
+// Les numéros des consoles dans IGDB
+const PLATEFORMES: Record<string, number> = { ps2: 8, wii: 5 };
+const MAX_TITRES = 10;   // au plus 10 titres par appel (IGDB limite à 4 requêtes par seconde)
+
+// Le navigateur demande d'abord la permission d'appeler la fonction depuis ton site (CORS)
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function repondre(corps: unknown, statut = 200): Response {
+  return new Response(JSON.stringify(corps), {
+    status: statut,
+    headers: { ...CORS, "Content-Type": "application/json" },
+  });
+}
+
+/* ---------- Le jeton Twitch ----------
+   Pour parler à IGDB, il faut un jeton (valable ~60 jours), obtenu avec le Client ID et
+   le secret. On le garde en mémoire tant que la fonction reste "réveillée", pour ne pas
+   en redemander un à chaque appel. */
+let jeton: { valeur: string; expire: number } | null = null;
+
+async function jetonTwitch(clientId: string, secret: string): Promise<string> {
+  if (jeton && Date.now() < jeton.expire) return jeton.valeur;
+  const params = new URLSearchParams({ client_id: clientId, client_secret: secret, grant_type: "client_credentials" });
+  const rep = await fetch("https://id.twitch.tv/oauth2/token?" + params, { method: "POST" });
+  if (!rep.ok) throw new Error("Twitch refuse le Client ID ou le secret (" + rep.status + ")");
+  const donnees = await rep.json();
+  jeton = { valeur: donnees.access_token, expire: Date.now() + (donnees.expires_in - 3600) * 1000 };
+  return jeton.valeur;
+}
+
+/* ---------- Vérifier que la personne est connectée ----------
+   Le site envoie le jeton de connexion de l'utilisateur (Authorization: Bearer ...).
+   On demande à Supabase à qui il appartient : s'il n'est pas valide, on refuse. */
+async function utilisateurConnecte(req: Request): Promise<boolean> {
+  const auth = req.headers.get("Authorization") || "";
+  if (!auth.startsWith("Bearer ")) return false;
+  const cle = req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const rep = await fetch(Deno.env.get("SUPABASE_URL") + "/auth/v1/user", {
+    headers: { Authorization: auth, apikey: cle },
+  });
+  return rep.ok;
+}
+
+/* ---------- Choisir le bon jeu parmi les résultats ----------
+   La recherche d'IGDB renvoie plusieurs jeux : on garde celui dont le nom ressemble
+   le plus au titre demandé (mêmes mots), et en cas d'égalité le plus noté. */
+const normaliser = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+
+function ressemblance(a: string, b: string): number {
+  const na = normaliser(a), nb = normaliser(b);
+  if (na === nb) return 1;
+  const ma = new Set(na.split(" ")), mb = new Set(nb.split(" "));
+  const communs = [...ma].filter(m => mb.has(m)).length;
+  return communs / new Set([...ma, ...mb]).size;   // 1 = mêmes mots, 0 = rien en commun
+}
+
+// deno-lint-ignore no-explicit-any
+type JeuIgdb = any;
+
+function meilleur(titre: string, jeux: JeuIgdb[]): JeuIgdb | null {
+  let choix = null, score = 0.34;   // en dessous d'un tiers de mots en commun : ce n'est pas le bon jeu
+  for (const j of jeux) {
+    const s = ressemblance(titre, j.name) + (j.total_rating_count || 0) / 100000;
+    if (s > score) { choix = j; score = s; }
+  }
+  return choix;
+}
+
+/* ---------- Ne renvoyer au site que ce dont il a besoin ---------- */
+function simplifier(j: JeuIgdb, plateforme: number) {
+  const societes = j.involved_companies || [];
+  const nom = (c: JeuIgdb) => c?.company?.name;
+  return {
+    igdbId: j.id,
+    nom: j.name,
+    annee: j.first_release_date ? new Date(j.first_release_date * 1000).getUTCFullYear() : null,
+    genres: (j.genres || []).map((g: JeuIgdb) => g.name),
+    themes: (j.themes || []).map((t: JeuIgdb) => t.name),
+    modes: (j.game_modes || []).map((m: JeuIgdb) => m.name),
+    series: [...(j.franchises || []), ...(j.collections || [])].map((s: JeuIgdb) => s.name),
+    editeur: nom(societes.find((c: JeuIgdb) => c.publisher)) || null,
+    developpeur: nom(societes.find((c: JeuIgdb) => c.developer)) || null,
+    note: j.total_rating ? Math.round(j.total_rating) : null,          // sur 100
+    nbNotes: j.total_rating_count || 0,
+    resume: j.summary || null,                                          // en anglais
+    jaquette: j.cover?.image_id ? "https://images.igdb.com/igdb/image/upload/t_cover_big/" + j.cover.image_id + ".jpg" : null,
+    url: j.url || null,
+    // Les "jeux similaires" d'IGDB, en gardant seulement ceux de la même console
+    similaires: (j.similar_games || [])
+      .filter((s: JeuIgdb) => (s.platforms || []).includes(plateforme))
+      .map((s: JeuIgdb) => s.name),
+  };
+}
+
+const CHAMPS = [
+  "name", "first_release_date", "genres.name", "themes.name", "game_modes.name",
+  "franchises.name", "collections.name", "involved_companies.publisher", "involved_companies.developer",
+  "involved_companies.company.name", "total_rating", "total_rating_count", "summary", "cover.image_id",
+  "url", "similar_games.name", "similar_games.platforms",
+].join(",");
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return repondre({ erreur: "Utilise POST" }, 405);
+
+  try {
+    if (!(await utilisateurConnecte(req))) return repondre({ erreur: "Connecte-toi pour utiliser IGDB" }, 401);
+
+    const clientId = Deno.env.get("IGDB_CLIENT_ID");
+    const secret = Deno.env.get("IGDB_CLIENT_SECRET");
+    if (!clientId || !secret) return repondre({ erreur: "Secrets IGDB_CLIENT_ID / IGDB_CLIENT_SECRET manquants dans Supabase" }, 500);
+
+    // On vérifie ce que le site envoie (on ne fait jamais confiance à ce qui vient de l'extérieur)
+    const corps = await req.json().catch(() => ({}));
+    const plateforme = PLATEFORMES[corps.console];
+    const titres: string[] = Array.isArray(corps.titres)
+      ? corps.titres.filter((t: unknown) => typeof t === "string" && t.trim()).map((t: string) => t.trim().slice(0, 150))
+      : [];
+    if (!plateforme) return repondre({ erreur: "console doit être \"ps2\" ou \"wii\"" }, 400);
+    if (!titres.length || titres.length > MAX_TITRES) return repondre({ erreur: "Entre 1 et " + MAX_TITRES + " titres" }, 400);
+
+    const entetes = { "Client-ID": clientId, Authorization: "Bearer " + (await jetonTwitch(clientId, secret)) };
+
+    // Une recherche par titre, écrite dans le langage d'IGDB ("Apicalypse").
+    // On enlève les guillemets et antislashs du titre pour qu'il ne puisse pas casser la requête.
+    // (IGDB a aussi une "multiquery" pour tout demander d'un coup, mais elle ne renvoie rien avec "search".)
+    const chercher = async (titre: string) => {
+      const requete = `search "${titre.replace(/["\\]/g, " ")}"; fields ${CHAMPS}; where platforms = (${plateforme}); limit 8;`;
+      const rep = await fetch("https://api.igdb.com/v4/games", { method: "POST", headers: entetes, body: requete });
+      if (rep.status === 401) jeton = null;   // jeton expiré : on en redemandera un la prochaine fois
+      if (!rep.ok) throw new Error("IGDB a répondu " + rep.status + " : " + (await rep.text()).slice(0, 200));
+      return { requete, jeux: (await rep.json()) as JeuIgdb[] };
+    };
+
+    // IGDB accepte 4 requêtes par seconde : on envoie les titres par groupes de 4, une seconde d'écart
+    const reponses: { requete: string; jeux: JeuIgdb[] }[] = [];
+    for (let i = 0; i < titres.length; i += 4) {
+      if (i > 0) await new Promise(r => setTimeout(r, 1000));
+      reponses.push(...await Promise.all(titres.slice(i, i + 4).map(chercher)));
+    }
+
+    const resultats = titres.map((titre, i) => {
+      const jeu = meilleur(titre, reponses[i].jeux);
+      return { titre, jeu: jeu ? simplifier(jeu, plateforme) : null };
+    });
+    // Mode diagnostic ({ debug: true }) : on renvoie aussi les requêtes et les noms trouvés par IGDB
+    if (corps.debug) {
+      return repondre({ resultats, diagnostic: reponses.map(r => ({ requete: r.requete, trouves: r.jeux.map(j => j.name) })) });
+    }
+    return repondre({ resultats });
+  } catch (err) {
+    return repondre({ erreur: (err as Error).message }, 500);
+  }
+});
