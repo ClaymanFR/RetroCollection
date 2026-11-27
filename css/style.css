@@ -768,7 +768,27 @@ select.champ option { background: var(--option-fond, #0c1230); }
    ce qui est sous :root[data-console="wii"] s'applique alors.
    Presque tout passe par les VARIABLES de la section 1 : en les redéfinissant, la page
    devient claire d'un coup. Le reste (boîtiers blancs, fond, logo) est réglé à la main. */
-.consoles { width: min(1240px, 100% - 32px); margin: 20px auto 0; }
+.consoles {
+  width: min(1240px, 100% - 32px); margin: 20px auto 0;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+}
+
+/* Le compte (js/compte.js), à droite du choix de la console */
+.compte { display: flex; align-items: center; }
+.compte[hidden], .compte [hidden] { display: none; }
+.compte__connexion { gap: 8px; min-height: 40px; backdrop-filter: blur(8px); }
+.compte__g {   /* un petit "G" rond, sans copier le logo officiel de Google */
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; color: #1b3550; font: 800 13px/1 "Outfit", sans-serif;
+}
+.compte__connecte {
+  display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 4px;
+  border-radius: 99px; background: var(--champ-fond); border: 1px solid var(--bord); backdrop-filter: blur(8px);
+}
+.compte__avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.compte__nom { font: 600 14px/1 var(--titre); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compte__connecte .lien { padding: 4px 10px; font-size: 14px; color: var(--gris); }
+.compte__connecte .lien:hover { color: var(--texte); }
 .consoles + .entete { padding-top: 22px; }
 .consoles__groupe {
   display: inline-flex; gap: 2px; padding: 4px; border-radius: 99px;

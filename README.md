@@ -30,7 +30,10 @@ RetroCollection/
     ├── app.js        relie tout : affichage, boutons, formulaires
     ├── wishlist.js  la liste des jeux que tu cherches (brocantes)
     ├── echange.js   exporter / importer (.json, .csv, .txt)
-    └── recommandations.js  les jeux conseillés d'après ta collection
+    ├── recommandations.js  les jeux conseillés d'après ta collection
+    └── compte.js    se connecter avec Google (via Supabase)
+supabase/
+└── schema.sql       la structure de la base de données (tables, sécurité)
 ```
 
 Les scripts sont chargés dans cet ordre dans `index.html`, et chacun utilise ce que les précédents ont défini. Ils ne sont pas en `type="module"` (la façon moderne de découper du JS) parce que les modules ne fonctionnent pas quand on ouvre la page en double-cliquant (adresse en `file://`).
@@ -188,6 +191,18 @@ Il n'y a **pas d'intelligence artificielle ni de serveur** : le calcul se fait d
 3. **La popularité** : les jeux du top 100 reçoivent un bonus (`populaires.js`).
 
 La note finale est `4 × série + mots-clés + popularité`. Pour que ce ne soit pas que des suites, la liste contient **au plus 60 % de suites** et au plus 3 jeux par série : le reste, ce sont des jeux « dans l'esprit » de ta collection. Les recommandations dépendent de la qualité des règles de `mots-cles.js` : ajoute des règles là-bas pour les améliorer.
+
+### 16. Le compte et la base de données (`compte.js`, `supabase/schema.sql`)
+
+Le bouton **Se connecter avec Google** (en haut à droite) passe par **Supabase**, un service qui fournit une base de données PostgreSQL et la gestion des comptes. Le site ne parle jamais directement à Google : il envoie vers Supabase, qui envoie vers Google, qui renvoie vers Supabase, qui te renvoie sur le site, connecté. C'est pour ça que le *Client secret* Google est rangé dans le tableau de bord Supabase, et jamais dans le code.
+
+Dans `compte.js`, l'URL du projet et la clé *publishable* sont écrites en clair : elles sont **faites pour être publiques**. La vraie protection est dans la base (`supabase/schema.sql`), avec deux verrous :
+- les **`grant`** décident qui peut entrer dans une table : seulement les utilisateurs connectés (`authenticated`), et rien pour les visiteurs anonymes (`anon`) ;
+- la **RLS** (*Row Level Security*) décide quelles lignes chacun voit : Supabase ajoute « `WHERE user_id = moi` » à chaque requête.
+
+Côté code : la bibliothèque Supabase est chargée depuis un CDN (une balise `<script>`, sans installation) et crée la variable `supabase`. `Compte.init()` fabrique le client, puis `onAuthStateChange` est appelé au démarrage et à chaque connexion ou déconnexion : c'est le seul endroit qui met à jour le bouton (`afficherCompte()`). Le nom de la personne est mis avec `textContent`, jamais `innerHTML`, pour la même raison que `esc()` (la faille XSS).
+
+⚠ Le login demande une adresse `http://` : lance le site avec **Live Server** (`http://127.0.0.1:5500`), pas en double-cliquant. Pour l'instant, se connecter ne change rien à ta collection, qui est toujours dans le `localStorage`.
 
 ## Idées pour continuer (pour t'entraîner)
 

@@ -28,6 +28,18 @@
       <button class="consoles__btn actif" data-console="ps2" aria-pressed="true">PS2</button>
       <button class="consoles__btn" data-console="wii" aria-pressed="false">Wii</button>
     </div>
+
+    <!-- ===== COMPTE (login Google via Supabase, voir js/compte.js) ===== -->
+    <div class="compte" id="compte">
+      <button class="btn btn--discret compte__connexion" id="btn-connexion" title="Pour retrouver ta collection sur tous tes appareils (bientôt)">
+        <span class="compte__g" aria-hidden="true">G</span> Se connecter avec Google
+      </button>
+      <div class="compte__connecte" id="compte-connecte" hidden>
+        <img class="compte__avatar" id="compte-avatar" alt="" referrerpolicy="no-referrer" hidden>
+        <span class="compte__nom" id="compte-nom"></span>
+        <button class="lien" id="btn-deconnexion">Se déconnecter</button>
+      </div>
+    </div>
   </nav>
 
   <!-- ===== EN-TÊTE ===== -->
@@ -231,5 +243,8 @@
   <script src="js/wishlist.js" defer></script>
   <script src="js/echange.js" defer></script>
   <script src="js/recommandations.js" defer></script>
+  <!-- Le login : d'abord la bibliothèque Supabase (depuis un CDN, elle crée la variable "supabase"), puis notre code -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="js/compte.js" defer></script>
 </body>
 </html>
