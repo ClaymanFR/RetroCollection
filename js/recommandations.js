@@ -17,6 +17,13 @@
    3. LA POPULARITÉ. Les jeux du top 100 (populaires.js) reçoivent un bonus :
       à goûts égaux, on préfère un jeu culte à un jeu obscur.
 
+   4. IGDB (si tu es connecté, voir igdb.js). Pour chaque jeu que tu as, IGDB
+      donne une liste de "jeux similaires" : un jeu cité par IGDB pour un de
+      tes jeux monte beaucoup. Et quand on connaît les genres d'un jeu
+      (Plateforme, RPG...), il monte s'il partage les genres de ta collection.
+      Les infos d'IGDB sont gardées en cache : la première ouverture de la
+      fenêtre les demande (ça prend quelques secondes), les suivantes non.
+
    Les jeux de ta wishlist comptent comme des goûts (avec un poids de moitié),
    et on ne te propose jamais un jeu que tu as déjà ou que tu cherches déjà.
 
@@ -92,10 +99,13 @@ const Recommandations = {
       const cle = normaliser(titre);
       dejaConnus.add(cle);
       if (profils.some(p => p.cle === cle)) return;
+      const infosIgdb = Igdb.connu(titre);   // ce qu'IGDB sait de ce jeu (si déjà demandé), sans attendre
       profils.push({
         titre, cle, poids,
         tags: new Set(MotsCles.de(titre).split(" ").filter(t => idf.has(t))),
-        serie: tokensSerie(titre)
+        serie: tokensSerie(titre),
+        similaires: new Set((infosIgdb?.similaires || []).map(normaliser)),
+        genres: infosIgdb?.genres || []
       });
     };
     for (const j of Collection.jeux) ajouterProfil(j.titre, 1);
@@ -109,6 +119,11 @@ const Recommandations = {
     const affinite = new Map();
     for (const p of profils) for (const t of p.tags) affinite.set(t, (affinite.get(t) || 0) + p.poids / poidsTotal);
 
+    // Les genres IGDB de tes goûts : la part de ta collection qui a chaque genre (entre 0 et 1)
+    const affiniteGenres = new Map();
+    const poidsAvecGenres = profils.filter(p => p.genres.length).reduce((s, p) => s + p.poids, 0) || 1;
+    for (const p of profils) for (const g of p.genres) affiniteGenres.set(g, (affiniteGenres.get(g) || 0) + p.poids / poidsAvecGenres);
+
     // 2) La popularité : le rang de chaque jeu dans le top 100
     const rangs = new Map(Populaires.liste().map((j, i) => [j.cle, i + 1]));
 
@@ -120,23 +135,32 @@ const Recommandations = {
       const tags = jeu.tags.split(" ").filter(t => idf.has(t));
       const rang = rangs.get(jeu.cle) || null;
 
-      let noteSerie = 0, noteTags = 0, plusProche = null, meilleurLien = 0;
+      let noteSerie = 0, noteTags = 0, noteSimilaire = 0, plusProche = null, meilleurLien = 0;
       for (const p of profils) {
         const meme = memeSerie(serie, p.serie);
+        const similaire = p.similaires.has(jeu.cle);   // IGDB cite ce jeu comme "similaire" à un de tes jeux
         let commun = 0;
         for (const t of tags) if (p.tags.has(t)) commun += idf.get(t);
-        const lien = (meme ? 6 : 0) + commun;         // "à quel point ce jeu ressemble à CE jeu que tu as"
+        const lien = (meme ? 6 : 0) + (similaire ? 5 : 0) + commun;   // "à quel point ce jeu ressemble à CE jeu que tu as"
         if (meme) noteSerie = Math.max(noteSerie, p.poids);
-        if (lien * p.poids > meilleurLien) { meilleurLien = lien * p.poids; plusProche = { profil: p, serie: meme }; }
+        if (similaire) noteSimilaire += p.poids;
+        if (lien * p.poids > meilleurLien) { meilleurLien = lien * p.poids; plusProche = { profil: p, serie: meme, similaire }; }
       }
       for (const t of tags) if (affinite.has(t)) noteTags += affinite.get(t) * idf.get(t);
       noteTags = Math.min(noteTags / Math.sqrt(Math.max(1, tags.length)), 3);
+      noteSimilaire = Math.min(noteSimilaire, 2);   // cité par 2 de tes jeux, c'est déjà beaucoup
+
+      // Les genres IGDB du candidat, si on les connaît (jeu déjà regardé, ou cité par IGDB)
+      const genresCandidat = Igdb.connu(jeu.titre)?.genres || [];
+      const noteGenres = genresCandidat.length
+        ? 1.5 * genresCandidat.reduce((s, g) => s + (affiniteGenres.get(g) || 0), 0) / genresCandidat.length
+        : 0;
 
       const bonusPopularite = rang ? 1.5 * (1 - (rang - 1) / 100) : 0;
-      const note = 4 * noteSerie + noteTags + bonusPopularite;
+      const note = 4 * noteSerie + 3 * noteSimilaire + noteTags + noteGenres + bonusPopularite;
 
-      // On ne garde que les jeux "défendables" : de la même série, populaires, ou vraiment proches
-      if (!noteSerie && !rang && noteTags < 1.2) continue;
+      // On ne garde que les jeux "défendables" : même série, cités par IGDB, populaires, ou vraiment proches
+      if (!noteSerie && !noteSimilaire && !rang && noteTags + noteGenres < 1.2) continue;
       if (note <= 0) continue;
       notes.push({ jeu, note, rang, plusProche, noteSerie });
     }
@@ -170,6 +194,7 @@ const reco = {
 // Le texte qui explique pourquoi on te propose ce jeu
 function raisonReco(n) {
   if (n.plusProche && n.plusProche.serie) return "Même série que " + n.plusProche.profil.titre;
+  if (n.plusProche && n.plusProche.similaire) return "Conseillé par IGDB si tu aimes " + n.plusProche.profil.titre;
   if (n.plusProche && n.plusProche.profil) return "Dans l'esprit de " + n.plusProche.profil.titre;
   return n.rang ? "Un classique de la " + Machine.cfg.nom : "";
 }
@@ -230,10 +255,42 @@ function afficherReco() {
     zone.appendChild(carte);
   }
   $("reco-plus").hidden = liste.length < reco.nombre;
+  prechargerIgdbReco();
+}
+
+/* Demande à IGDB les infos des jeux de ta collection qu'on ne connaît pas encore (une seule
+   fois par ouverture de la fenêtre), puis recalcule les recommandations avec. */
+function prechargerIgdbReco() {
+  const info = $("reco-igdb");
+  if (!Igdb.disponible()) {
+    info.innerHTML = "Connecte-toi pour des recommandations encore meilleures, grâce aux jeux similaires d'IGDB.";
+    return;
+  }
+  const source = `Jeux similaires et genres : <a href="https://www.igdb.com" target="_blank" rel="noopener">IGDB.com</a>`;
+  if (reco.igdbLance) { if (!reco.igdbEnCours) info.innerHTML = source; return; }
+  const titres = [...Collection.jeux.map(j => j.titre), ...(reco.avecWishlist ? Wishlist.items.map(i => i.titre) : [])];
+  const manquants = titres.filter(t => Igdb.connu(t) === undefined);
+  reco.igdbLance = true;
+  if (!manquants.length) { info.innerHTML = source; return; }
+
+  const consoleId = Machine.id;
+  reco.igdbEnCours = true;
+  info.textContent = "Analyse de ta collection avec IGDB… 0 / " + manquants.length;
+  Igdb.charger(manquants, consoleId, (fait, total) => {
+    info.textContent = "Analyse de ta collection avec IGDB… " + fait + " / " + total;
+  })
+    .then(() => { info.innerHTML = source; })
+    .catch(err => { info.textContent = "IGDB ne répond pas pour l'instant (" + err.message + ") : recommandations sans IGDB."; })
+    .finally(() => {
+      reco.igdbEnCours = false;
+      // On recalcule avec les nouvelles infos, si la fenêtre est toujours ouverte sur la même console
+      if (!$("fenetre-reco").hidden && Machine.id === consoleId) afficherReco();
+    });
 }
 
 function ouvrirReco() {
   reco.nombre = 24;
+  reco.igdbLance = false;
   ouvrirFenetre("fenetre-reco");
   afficherReco();
 }

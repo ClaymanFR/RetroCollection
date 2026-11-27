@@ -590,6 +590,23 @@ select.champ option { background: var(--option-fond, #0c1230); }
 .fiche { grid-area: fiche; align-self: center; }
 .fiche h2 { font-size: clamp(26px, 3vw, 36px); margin: 0 40px 22px 0; text-wrap: balance; }
 .fiche .sortie { margin: -12px 0 18px; color: var(--gris); }
+
+/* Les infos d'IGDB dans la fiche (js/igdb.js) */
+#detail-igdb:empty { display: none; }
+.igdb { margin: -6px 0 20px; display: flex; flex-direction: column; gap: 10px; }
+.igdb__vide { margin: -6px 0 18px; color: var(--gris); font-size: 14px; }
+.igdb__genres { display: flex; flex-wrap: wrap; gap: 6px; }
+.puce-genre {
+  padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600;
+  background: var(--surface-survol); border: 1px solid var(--bord); color: var(--texte);
+}
+.igdb__faits { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 0; }
+.igdb__faits dt { font-size: 12px; color: var(--gris); }
+.igdb__faits dd { margin: 2px 0 0; font-weight: 600; font-size: 14px; }
+.igdb__resume summary { cursor: pointer; color: var(--cyan); font-size: 14px; }
+.igdb__resume p { margin: 8px 0 0; color: var(--gris); font-size: 14px; line-height: 1.5; }
+.igdb__source { margin: 0; font-size: 12px; color: var(--gris); }
+.igdb__source a { color: var(--cyan); }
 .fiche__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
 .confirmation {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding: 12px;
@@ -918,6 +935,9 @@ select.champ option { background: var(--option-fond, #0c1230); }
 .reco { display: flex; flex-direction: column; gap: 14px; }
 .reco__source { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--gris); font-size: 14px; }
 .reco__source span { margin-right: 4px; }
+.reco__igdb { margin: -6px 0 0; font-size: 13px; color: var(--gris); }
+.reco__igdb:empty { display: none; }
+.reco__igdb a { color: var(--cyan); }
 .reco__source button {
   padding: 6px 14px; border-radius: 99px; border: 1px solid var(--bord); background: transparent;
   color: var(--gris); font-family: inherit; font-weight: 600; font-size: 13px; cursor: pointer;

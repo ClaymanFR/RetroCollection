@@ -32,9 +32,11 @@ RetroCollection/
     ├── echange.js   exporter / importer (.json, .csv, .txt)
     ├── recommandations.js  les jeux conseillés d'après ta collection
     ├── synchro.js   envoie ta collection en ligne et la fusionne entre tes appareils
+    ├── igdb.js      les vraies infos des jeux (genre, éditeur, note…) venues d'IGDB
     └── compte.js    se connecter avec Google (via Supabase)
 supabase/
-└── schema.sql       la structure de la base de données (tables, sécurité)
+├── schema.sql       la structure de la base de données (tables, sécurité)
+└── functions/igdb/index.ts   la fonction serveur qui interroge IGDB (garde le secret Twitch)
 ```
 
 Les scripts sont chargés dans cet ordre dans `index.html`, et chacun utilise ce que les précédents ont défini. Ils ne sont pas en `type="module"` (la façon moderne de découper du JS) parce que les modules ne fonctionnent pas quand on ouvre la page en double-cliquant (adresse en `file://`).
@@ -220,6 +222,18 @@ Quatre idées garantissent qu'aucun jeu ne se perd :
 **La traduction JS ↔ SQL** : `versLigne()` transforme un jeu en ligne de table (`dateAchat` → `date_achat`, `""` → `null`, millisecondes → date ISO, et une valeur inconnue devient `null` pour respecter les `check` de la base). `depuisLigne()` fait l'inverse.
 
 Pour envoyer, on utilise un **upsert** (« insert, ou update si la ligne existe déjà »), par paquets de 200. Les envois attendent 1,5 s après le dernier changement : si tu tapes une note, on n'envoie pas une requête par lettre.
+
+### 18. Les infos IGDB (`igdb.js`, `supabase/functions/igdb/index.ts`)
+
+**IGDB** (igdb.com, qui appartient à Twitch) est une grande base de données de jeux. La fiche d'un jeu affiche ce qu'elle sait : genres, année, éditeur, développeur, note sur 100, résumé (en anglais), et un lien vers sa page. Il faut être connecté.
+
+**Pourquoi une fonction serveur ?** IGDB demande un *secret* (celui de l'application Twitch), qui ne peut pas être dans le site public, et IGDB refuse les appels venus d'un navigateur. La **Edge Function** `igdb` tourne chez Supabase : le secret est rangé dans ses *Secrets* (`IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`), jamais dans le code. Elle vérifie d'abord que la personne est connectée, sinon n'importe qui pourrait épuiser le quota (4 requêtes par seconde). Elle cherche ensuite chaque titre sur la bonne console (PS2 = 8, Wii = 5 chez IGDB) et garde le résultat dont le nom ressemble le plus au titre. Pour la modifier : édite le fichier, puis colle-le dans *Supabase → Edge Functions → igdb → Code* et clique sur **Deploy**. Pour la tester, envoie `debug: true` : elle renvoie aussi ce qu'IGDB a trouvé.
+
+**Le cache.** Chaque réponse est gardée dans le `localStorage` (`suiviPs2.igdb`, `suiviPs2.wii.igdb`) : 90 jours pour un jeu trouvé, 7 jours pour un jeu introuvable. Une fiche déjà vue s'affiche donc instantanément.
+
+**Les recommandations** utilisent deux nouvelles infos : les **« jeux similaires »** qu'IGDB donne pour chacun de tes jeux (un jeu cité monte beaucoup, avec la raison « Conseillé par IGDB si tu aimes… »), et les **genres**, quand on les connaît. La première ouverture de la fenêtre demande à IGDB les jeux de ta collection (c'est affiché : « Analyse de ta collection… 10 / 40 »), les suivantes utilisent le cache.
+
+Les conditions d'IGDB demandent de citer la source : « Données : IGDB.com » est affiché partout où on montre leurs infos.
 
 ## Idées pour continuer (pour t'entraîner)
 

@@ -269,6 +269,8 @@ function ouvrirDetail(id) {
   const sortie = DatesSortie.de(jeu.titre, jeu.region);   // null si on ne la connaît pas
   $("detail-sortie").textContent = sortie ? "Sortie : " + DatesSortie.affichable(sortie) : "";
   $("detail-sortie").hidden = !sortie;
+  // Les infos d'IGDB (genres, éditeur, note…) : elles arrivent un peu après (voir igdb.js)
+  afficherInfosIgdb($("detail-igdb"), jeu, () => etat.jeuOuvert === id && !$("fenetre-detail").hidden);
   remplirChamps($("detail-champs"), jeu);
   $("confirmation").hidden = true;
   ouvrirFenetre("fenetre-detail");

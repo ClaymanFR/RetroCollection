@@ -138,6 +138,7 @@
       <form class="fiche" id="form-detail">
         <h2 id="detail-titre"></h2>
         <p class="sortie" id="detail-sortie" hidden></p>
+        <div id="detail-igdb"><!-- genres, éditeur, note… venus d'IGDB (js/igdb.js) --></div>
         <div id="detail-champs"></div>
         <div class="fiche__actions">
           <button type="submit" class="btn btn--principal">Enregistrer</button>
@@ -219,6 +220,7 @@
         <button data-source="jeux">Mes jeux seulement</button>
       </div>
 
+      <p class="reco__igdb" id="reco-igdb"></p>
       <div class="reco__liste" id="reco-liste"></div>
       <button class="btn btn--discret reco__plus" id="reco-plus" hidden>Voir d'autres idées</button>
     </div>
@@ -245,6 +247,7 @@
   <script src="js/wishlist.js" defer></script>
   <script src="js/echange.js" defer></script>
   <script src="js/recommandations.js" defer></script>
+  <script src="js/igdb.js" defer></script>
   <!-- Le login : d'abord la bibliothèque Supabase (depuis un CDN, elle crée la variable "supabase"), puis notre code -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="js/compte.js" defer></script>
