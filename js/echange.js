@@ -93,7 +93,9 @@ function telecharger(texte, nomFichier, type) {
   lien.href = URL.createObjectURL(new Blob([texte], { type }));
   lien.download = nomFichier;
   lien.click();
-  URL.revokeObjectURL(lien.href);
+  // On libère l'adresse temporaire un peu plus tard : tout de suite, certains navigateurs
+  // annuleraient le téléchargement qui vient juste de commencer
+  setTimeout(() => URL.revokeObjectURL(lien.href), 10000);
 }
 
 /* ---------- Les 3 exports ---------- */
@@ -113,7 +115,11 @@ function exporterJson(ids) {
 function exporterCsv(ids) {
   const avecStatut = etat.montrerStatuts;
   const cellule = v => {
-    const t = v == null ? "" : String(v);
+    let t = v == null ? "" : String(v);
+    // "Injection de formule" : Excel EXÉCUTE une cellule qui commence par = + - @ comme une formule.
+    // Un titre "=HYPERLINK(...)" deviendrait un lien piégé. Une apostrophe devant force Excel à
+    // l'afficher comme du texte (et notre import l'enlève à la relecture, voir lireCsvImport).
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
     return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
   };
   const prix = n => n == null || n === "" ? "" : String(n).replace(".", ",");
@@ -169,9 +175,20 @@ function lireImport(texte, nomFichier) {
   return /[;\t]/.test(debut.split(/\r?\n/)[0]) ? lireCsvImport(texte) : lireTxtImport(texte);
 }
 
-const jeuxValides = liste => (Array.isArray(liste) ? liste : [])
-  .filter(j => j && typeof j.titre === "string")
-  .map(j => ({ ...j, id: j.id || nouvelId() }));
+// Les jeux d'une liste importée, nettoyés (voir nettoyerJeu dans collection.js)
+const jeuxValides = (liste, souhait = false) => (Array.isArray(liste) ? liste : [])
+  .map(j => nettoyerJeu(j, souhait))
+  .filter(Boolean);
+
+/* Chaque jeu doit avoir un id UNIQUE : deux jeux avec le même id, c'est supprimer l'un qui
+   supprime l'autre, et dans la base en ligne l'un écraserait l'autre (même pour deux consoles :
+   la clé de la table est (user_id, id)). On donne un nouvel id à tout jeu dont l'id est déjà pris. */
+function rendreIdsUniques(liste, pris) {
+  for (const j of liste) {
+    if (pris.has(j.id)) j.id = nouvelId() + Math.random().toString(36).slice(2, 5);
+    pris.add(j.id);
+  }
+}
 
 function lireJsonImport(texte) {
   let donnees;
@@ -181,13 +198,13 @@ function lireJsonImport(texte) {
   if (donnees && donnees.consoles) {                          // format actuel (version 2)
     for (const id of Object.keys(donnees.consoles)) {
       if (!CONSOLES[id]) continue;
-      consoles[id] = { jeux: jeuxValides(donnees.consoles[id].jeux), wishlist: jeuxValides(donnees.consoles[id].wishlist) };
+      consoles[id] = { jeux: jeuxValides(donnees.consoles[id]?.jeux), wishlist: jeuxValides(donnees.consoles[id]?.wishlist, true) };
     }
   } else if (Array.isArray(donnees)) {                        // tout premier format : un tableau, = PS2
     consoles.ps2 = { jeux: jeuxValides(donnees), wishlist: null };
   } else if (donnees && Array.isArray(donnees.jeux)) {        // format { console, jeux, wishlist }
     const id = CONSOLES[donnees.console] ? donnees.console : "ps2";
-    consoles[id] = { jeux: jeuxValides(donnees.jeux), wishlist: Array.isArray(donnees.wishlist) ? jeuxValides(donnees.wishlist) : null };
+    consoles[id] = { jeux: jeuxValides(donnees.jeux), wishlist: Array.isArray(donnees.wishlist) ? jeuxValides(donnees.wishlist, true) : null };
   }
   if (!Object.keys(consoles).length) throw new Error("ce fichier n'est pas une sauvegarde valide");
   return { consoles, remplace: true };
@@ -246,10 +263,10 @@ const lireDate = t => {
 
 function jeuDepuisChamps(c, souhait) {
   const base = { id: nouvelId(), titre: c.titre, fichier: null, region: c.region || "", ajouteLe: Date.now() };
-  return souhait
+  return nettoyerJeu(souhait
     ? { ...base, prixMax: c.prixMax ?? null, note: c.notes || "" }
     : { ...base, etat: cleParLibelle(ETATS, c.etat) || "complet", statut: cleParLibelle(STATUTS, c.statut) || "pas-commence",
-        prix: c.prix ?? null, dateAchat: lireDate(c.dateAchat), notes: c.notes || "" };
+        prix: c.prix ?? null, dateAchat: lireDate(c.dateAchat), notes: c.notes || "" }, souhait);
 }
 
 function lireCsvImport(texte) {
@@ -268,7 +285,8 @@ function lireCsvImport(texte) {
     dateAchat: colonne("date"), notes: colonne("note")
   };
   if (col.titre === -1) throw new Error("il faut une colonne « Titre » dans la première ligne du tableur");
-  const val = (l, i) => i === -1 ? "" : (l[i] || "").trim();
+  // (on enlève l'apostrophe que notre export met devant = + - @, voir exporterCsv)
+  const val = (l, i) => i === -1 ? "" : (l[i] || "").trim().replace(/^'(?=[=+\-@])/, "");
 
   const consoles = {};
   for (const l of lignes.slice(1)) {
@@ -324,6 +342,24 @@ const cleDoublon = j => normaliser(j.titre) + "|" + normaliser(j.region || "");
 
 function appliquerImport({ consoles, remplace }) {
   const resume = [];
+  // Les ids déjà pris par les consoles que le fichier ne touche pas (une par table : collection, wishlist)
+  const pris = { jeux: new Set(), wishlist: new Set() };
+  for (const id of Object.keys(CONSOLES)) {
+    if (consoles[id]) continue;
+    const { jeux, wishlist } = lireDonnees(id);
+    jeux.forEach(j => pris.jeux.add(j.id));
+    wishlist.forEach(j => pris.wishlist.add(j.id));
+  }
+  for (const id of Object.keys(consoles)) {
+    // Un ajout (.csv, .txt) garde les jeux déjà là : leurs ids sont pris aussi
+    if (!remplace) {
+      const actuel = lireDonnees(id);
+      actuel.jeux.forEach(j => pris.jeux.add(j.id));
+      actuel.wishlist.forEach(j => pris.wishlist.add(j.id));
+    }
+    rendreIdsUniques(consoles[id].jeux, pris.jeux);
+    if (consoles[id].wishlist) rendreIdsUniques(consoles[id].wishlist, pris.wishlist);
+  }
   for (const id of Object.keys(consoles)) {
     const nom = CONSOLES[id].nom;
     const nouveau = consoles[id];

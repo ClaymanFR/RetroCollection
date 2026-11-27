@@ -70,35 +70,41 @@ function empreinte(jeu) {
 
 /* ---------- La traduction : un jeu JS <-> une ligne de la table SQL ---------- */
 
-const nombreOuNull = v => (v === null || v === undefined || v === "" || !(Number(v) >= 0)) ? null : Number(v);
-const versDate = ms => new Date(Number(ms) || Date.now()).toISOString();   // millisecondes -> "2026-11-27T14:03:00.000Z"
-const versMs = texte => Date.parse(texte) || Date.now();                    // et l'inverse
+const versDate = ms => new Date(msValide(Number(ms))).toISOString();   // millisecondes -> "2026-11-27T14:03:00.000Z"
+const versMs = texte => Date.parse(texte) || Date.now();               // et l'inverse
 
+/* La base REFUSE une ligne qui ne respecte pas ses règles (les "check" de schema.sql : état
+   connu, prix entre 0 et 999 999,99, date qui existe, textes pas trop longs...). Une ligne
+   refusée bloquerait tout l'envoi : on n'envoie donc que des valeurs valides, grâce aux mêmes
+   fonctions que l'import (texteValide, prixValide, dateValide dans collection.js). */
 function versLigne(table, consoleId, j, userId) {
   const ligne = {
     id: j.id,
     user_id: userId,
     console: consoleId,
-    titre: (j.titre || "").trim() || "Sans titre",
-    fichier: j.fichier || null,
-    region: j.region || null,
+    titre: texteValide(j.titre, LIMITES.titre) || "Sans titre",
+    fichier: texteValide(j.fichier, LIMITES.fichier) || null,
+    region: texteValide(j.region, LIMITES.region) || null,
     ajoute_le: versDate(j.ajouteLe),
     modifie_le: versDate(j.modifieLe || j.ajouteLe),
     supprime_le: null   // un jeu qu'on envoie est vivant (même s'il avait été supprimé puis remis)
   };
   if (table === "collection") {
-    // La base refuse les valeurs inconnues (les "check" de schema.sql) : on met null à la place
-    ligne.etat = ETATS[j.etat] ? j.etat : null;
-    ligne.statut = STATUTS[j.statut] ? j.statut : null;
-    ligne.prix = nombreOuNull(j.prix);
-    ligne.date_achat = /^\d{4}-\d{2}-\d{2}$/.test(j.dateAchat || "") ? j.dateAchat : null;
-    ligne.notes = j.notes || "";
+    ligne.etat = Object.hasOwn(ETATS, j.etat) ? j.etat : null;
+    ligne.statut = Object.hasOwn(STATUTS, j.statut) ? j.statut : null;
+    ligne.prix = prixValide(j.prix);
+    ligne.date_achat = dateValide(j.dateAchat) || null;
+    ligne.notes = texteValide(j.notes, LIMITES.notes);
   } else {
-    ligne.prix_max = nombreOuNull(j.prixMax);
-    ligne.note = j.note || "";
+    ligne.prix_max = prixValide(j.prixMax);
+    ligne.note = texteValide(j.note, LIMITES.notes);
   }
   return ligne;
 }
+
+// Une erreur de DONNÉES (code Postgres 22… ou 23… : valeur invalide, règle non respectée),
+// et pas une erreur de réseau ou de connexion
+const erreurDeDonnees = err => /^2[23]/.test(err?.code || "");
 
 function depuisLigne(table, l) {
   const jeu = {
@@ -192,10 +198,22 @@ const Synchro = {
           else aSupprimer.push(e);
         }
         // upsert = "insert, ou update si la ligne existe déjà" (même user_id + id)
+        const upsert = lignes => Compte.client.from(table).upsert(lignes, { onConflict: "user_id,id" });
         for (let i = 0; i < aEnvoyer.length; i += PAQUET) {
-          const { error } = await Compte.client.from(table)
-            .upsert(aEnvoyer.slice(i, i + PAQUET), { onConflict: "user_id,id" });
-          if (error) throw error;
+          const paquet = aEnvoyer.slice(i, i + PAQUET);
+          const { error } = await upsert(paquet);
+          if (!error) continue;
+          if (!erreurDeDonnees(error)) throw error;   // réseau, connexion... : on réessaiera tout plus tard
+          // La base refuse une ligne du paquet : on les envoie une par une, pour que les
+          // autres passent quand même. Le jeu refusé reste sur cet appareil (rien n'est effacé).
+          for (const ligne of paquet) {
+            const { error: e2 } = await upsert([ligne]);
+            if (e2 && !erreurDeDonnees(e2)) throw e2;
+            if (e2) {
+              console.warn("Synchro : la base refuse ce jeu", ligne.titre, e2.message);
+              notifier("« " + ligne.titre + " » n'a pas pu être enregistré en ligne (" + e2.message + "). Il reste sur cet appareil.");
+            }
+          }
         }
         // Les suppressions : on marque la ligne (supprime_le) au lieu de l'effacer
         for (let i = 0; i < aSupprimer.length; i += PAQUET) {

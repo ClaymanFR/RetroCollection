@@ -32,6 +32,9 @@
    ===================================================================== */
 
 // Les mots qui ne disent rien sur une série ("The Legend of ..." commence pareil pour 10 jeux)
+// Une liste de textes (le cache IGDB du localStorage peut être abîmé : on ne suppose rien)
+const listeTextes = v => Array.isArray(v) ? v.filter(x => typeof x === "string") : [];
+
 const MOTS_VIDES = new Set(["the", "of", "a", "an", "and", "le", "la", "les", "de", "du", "des", "vs", "s"]);
 const CHIFFRES_ROMAINS = /^(ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|xiii|xiv)$/;
 
@@ -104,8 +107,8 @@ const Recommandations = {
         titre, cle, poids,
         tags: new Set(MotsCles.de(titre).split(" ").filter(t => idf.has(t))),
         serie: tokensSerie(titre),
-        similaires: new Set((infosIgdb?.similaires || []).map(normaliser)),
-        genres: infosIgdb?.genres || []
+        similaires: new Set(listeTextes(infosIgdb?.similaires).map(normaliser)),
+        genres: listeTextes(infosIgdb?.genres)
       });
     };
     for (const j of Collection.jeux) ajouterProfil(j.titre, 1);
@@ -151,7 +154,7 @@ const Recommandations = {
       noteSimilaire = Math.min(noteSimilaire, 2);   // cité par 2 de tes jeux, c'est déjà beaucoup
 
       // Les genres IGDB du candidat, si on les connaît (jeu déjà regardé, ou cité par IGDB)
-      const genresCandidat = Igdb.connu(jeu.titre)?.genres || [];
+      const genresCandidat = listeTextes(Igdb.connu(jeu.titre)?.genres);
       const noteGenres = genresCandidat.length
         ? 1.5 * genresCandidat.reduce((s, g) => s + (affiniteGenres.get(g) || 0), 0) / genresCandidat.length
         : 0;

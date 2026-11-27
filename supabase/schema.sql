@@ -83,3 +83,48 @@ alter table public.collection
 alter table public.wishlist
   add column if not exists modifie_le  timestamptz not null default now(),
   add column if not exists supprime_le timestamptz;
+
+-- ============ SÉCURITÉ : DES LIMITES (relecture de sécurité) ============
+-- Quand le site sera public, n'importe qui avec un compte Google pourra s'inscrire. Sans
+-- limites, une seule personne pourrait remplir la base (500 Mo dans l'offre gratuite) avec
+-- des notes de plusieurs millions de lettres, ou des millions de jeux, et bloquer le site
+-- pour tout le monde. Le site respecte déjà ces limites (LIMITES dans js/collection.js) :
+-- elles ne gênent donc personne d'honnête.
+-- (On peut relancer ce bloc sans erreur : chaque règle est d'abord supprimée si elle existe.)
+
+-- 1) La longueur des textes
+alter table public.collection drop constraint if exists collection_longueurs;
+alter table public.collection add constraint collection_longueurs check (
+  char_length(id) between 1 and 40 and char_length(titre) between 1 and 300
+  and char_length(coalesce(fichier, '')) <= 300 and char_length(coalesce(region, '')) <= 100
+  and char_length(notes) <= 2000
+);
+alter table public.wishlist drop constraint if exists wishlist_longueurs;
+alter table public.wishlist add constraint wishlist_longueurs check (
+  char_length(id) between 1 and 40 and char_length(titre) between 1 and 300
+  and char_length(coalesce(fichier, '')) <= 300 and char_length(coalesce(region, '')) <= 100
+  and char_length(note) <= 2000
+);
+
+-- 2) Pas plus de 5 000 jeux par personne et par table (un "déclencheur", ou trigger :
+--    une fonction que la base lance toute seule AVANT chaque ajout)
+create or replace function public.limiter_nombre_de_jeux() returns trigger
+language plpgsql set search_path = '' as $$
+declare
+  nombre integer;
+begin
+  -- Une ligne qui existe déjà (mise à jour par "upsert") ne compte pas comme un nouveau jeu
+  execute format('select count(*) from public.%I where user_id = $1 and id <> $2', tg_table_name)
+    into nombre using new.user_id, new.id;
+  if nombre >= 5000 then
+    raise exception 'Limite de 5000 jeux atteinte' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists limiter_collection on public.collection;
+create trigger limiter_collection before insert on public.collection
+  for each row execute function public.limiter_nombre_de_jeux();
+drop trigger if exists limiter_wishlist on public.wishlist;
+create trigger limiter_wishlist before insert on public.wishlist
+  for each row execute function public.limiter_nombre_de_jeux();

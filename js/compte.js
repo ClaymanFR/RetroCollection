@@ -116,7 +116,8 @@ function afficherCompte() {
   const infos = Compte.utilisateur.user_metadata || {};
   $("compte-nom").textContent = Compte.nom();
   const avatar = $("compte-avatar");
-  if (infos.avatar_url) {
+  // La photo vient du compte Google : on n'accepte qu'une adresse https (jamais "javascript:", "data:"...)
+  if (typeof infos.avatar_url === "string" && infos.avatar_url.startsWith("https://")) {
     avatar.src = infos.avatar_url;
     avatar.hidden = false;
   } else {

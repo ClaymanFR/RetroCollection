@@ -249,20 +249,24 @@ const REPOS = { ry: 26, rx: 4 };
    L'inclinaison est CENTRÉE sur l'angle de repos : le même écart vers la
    gauche et vers la droite (±18°). Avant, un décalage de -12° mal placé dans
    la formule faisait pencher plus d'un côté que de l'autre. */
+/* On utilise zone.onpointermove = … et pas addEventListener : la même zone (l'aperçu de la
+   fenêtre d'ajout) reçoit un NOUVEAU boîtier à chaque lettre tapée. Avec addEventListener,
+   les anciens écouteurs s'empileraient (des centaines, qui tournent tous à chaque mouvement).
+   Une propriété "on…", elle, remplace simplement l'ancien écouteur. */
 function activerInclinaison(zone, boitier) {
   const corps = boitier.querySelector(".boitier__corps");
-  zone.addEventListener("pointermove", e => {
+  zone.onpointermove = e => {
     const r = zone.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width - 0.5;  // de -0.5 (gauche) à +0.5 (droite)
     const y = (e.clientY - r.top) / r.height - 0.5;  // de -0.5 (haut) à +0.5 (bas)
     corps.style.setProperty("--ry", (REPOS.ry + x * 36) + "deg");
     corps.style.setProperty("--rx", (REPOS.rx - y * 20) + "deg");
     boitier.style.setProperty("--brillance", (x + 0.5) * 100 + "%");
-  });
-  zone.addEventListener("pointerleave", () => {
+  };
+  zone.onpointerleave = () => {
     corps.style.removeProperty("--ry");
     corps.style.removeProperty("--rx");
-  });
+  };
 }
 
 /* Rotation à la main (glisser) + bouton retourner.
@@ -278,23 +282,25 @@ function activerRotation(scene, boitier) {
     corps.style.setProperty("--rx", rx + "deg");
   }
 
-  scene.addEventListener("pointerdown", e => {
+  // "scene.on… =" et pas addEventListener : la scène de la fiche est la même pour tous les jeux,
+  // les écouteurs des jeux ouverts avant s'empileraient (voir activerInclinaison)
+  scene.onpointerdown = e => {
     depart = { x: e.clientX, y: e.clientY, ry, rx };
     scene.setPointerCapture(e.pointerId); // on continue de suivre même hors de la zone
     boitier.classList.add("en-main");     // coupe la transition : ça suit le doigt
-  });
-  scene.addEventListener("pointermove", e => {
+  };
+  scene.onpointermove = e => {
     if (!depart) return;
     ry = depart.ry + (e.clientX - depart.x) * 0.6;
     rx = Math.max(-35, Math.min(35, depart.rx - (e.clientY - depart.y) * 0.4));
     appliquer();
-  });
+  };
   const lacher = () => {
     depart = null;
     boitier.classList.remove("en-main");
   };
-  scene.addEventListener("pointerup", lacher);
-  scene.addEventListener("pointercancel", lacher);
+  scene.onpointerup = lacher;
+  scene.onpointercancel = lacher;
 
   // Petite entrée en scène : le boîtier arrive en tournant
   ry = -200;

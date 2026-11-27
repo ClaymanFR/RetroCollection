@@ -142,7 +142,7 @@ const TRADUCTIONS_IGDB = {
   "Business": "Gestion", "Romance": "Romance", "Non-fiction": "Documentaire",
   "Single player": "Solo", "Multiplayer": "Multijoueur", "Co-operative": "Coopération", "Split screen": "Écran partagé"
 };
-const traduireIgdb = mot => TRADUCTIONS_IGDB[mot] || mot;
+const traduireIgdb = mot => Object.hasOwn(TRADUCTIONS_IGDB, mot) ? TRADUCTIONS_IGDB[mot] : mot;
 
 /* ---------- L'affichage dans la fiche d'un jeu ---------- */
 
@@ -177,23 +177,30 @@ async function afficherInfosIgdb(zone, jeu, estToujoursOuvert) {
     return;
   }
 
-  const pastilles = [...infos.genres, ...infos.themes.filter(t => t !== "Action" || !infos.genres.length)]
+  // Le cache du localStorage peut être abîmé : on vérifie que les listes sont bien des listes de textes
+  const liste = v => Array.isArray(v) ? v.filter(x => typeof x === "string") : [];
+  const genres = liste(infos.genres);
+  const pastilles = [...genres, ...liste(infos.themes).filter(t => t !== "Action" || !genres.length)]
     .map(traduireIgdb).filter((m, i, l) => l.indexOf(m) === i).slice(0, 6);
   const faits = [
     ["Année", infos.annee],
     ["Éditeur", infos.editeur],
     ["Développeur", infos.developpeur],
     ["Note", infos.note ? infos.note + " / 100" + (infos.nbNotes ? " (" + infos.nbNotes + " avis)" : "") : null],
-    ["Mode", infos.modes.map(traduireIgdb).join(", ")]
+    ["Mode", liste(infos.modes).map(traduireIgdb).join(", ")]
   ].filter(([, v]) => v);
 
+  // Le lien vers IGDB : seulement une vraie adresse https://www.igdb.com/... esc() empêche le HTML,
+  // mais PAS un lien "javascript:..." qui exécuterait du code au clic. Une adresse qui vient de
+  // l'extérieur doit toujours être vérifiée avant d'aller dans un href.
+  const lienIgdb = typeof infos.url === "string" && /^https:\/\/www\.igdb\.com\//.test(infos.url) ? infos.url : null;
   zone.innerHTML = `
     <div class="igdb">
       ${pastilles.length ? `<div class="igdb__genres">${pastilles.map(p => `<span class="puce-genre">${esc(p)}</span>`).join("")}</div>` : ""}
       <dl class="igdb__faits">${faits.map(([n, v]) => `<div><dt>${n}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       ${infos.resume ? `<details class="igdb__resume"><summary>Résumé (en anglais)</summary><p>${esc(infos.resume)}</p></details>` : ""}
       <p class="igdb__source">
-        ${infos.url ? `<a href="${esc(infos.url)}" target="_blank" rel="noopener">Voir « ${esc(infos.nom)} » sur IGDB</a> · ` : ""}Données : <a href="https://www.igdb.com" target="_blank" rel="noopener">IGDB.com</a>
+        ${lienIgdb ? `<a href="${esc(lienIgdb)}" target="_blank" rel="noopener noreferrer">Voir « ${esc(infos.nom)} » sur IGDB</a> · ` : ""}Données : <a href="https://www.igdb.com" target="_blank" rel="noopener">IGDB.com</a>
       </p>
     </div>`;
 }

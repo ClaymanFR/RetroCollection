@@ -228,26 +228,28 @@ function remplirChamps(conteneur, jeu = {}) {
         <select class="champ" name="statut">${options(STATUTS, jeu.statut || "pas-commence")}</select>
       </label>
       <label class="etiquette">Prix payé (€)
-        <input class="champ" name="prix" type="number" min="0" step="0.01" value="${esc(jeu.prix ?? "")}">
+        <input class="champ" name="prix" type="number" min="0" max="999999" step="0.01" value="${esc(jeu.prix ?? "")}">
       </label>
       <label class="etiquette">Date d'achat
         <input class="champ" name="dateAchat" type="date" value="${esc(jeu.dateAchat || "")}">
       </label>
     </div>
     <label class="etiquette">Notes
-      <textarea class="champ" name="notes" rows="3" placeholder="Où tu l'as trouvé, ce qui manque…">${esc(jeu.notes || "")}</textarea>
+      <textarea class="champ" name="notes" rows="3" maxlength="${LIMITES.notes}" placeholder="Où tu l'as trouvé, ce qui manque…">${esc(jeu.notes || "")}</textarea>
     </label>`;
 }
 
 // Lit les champs d'un formulaire et renvoie un objet
 function lireChamps(form) {
   const d = new FormData(form); // récupère tous les champs qui ont un "name"
+  // On valide quand même (voir nettoyerJeu dans collection.js) : un prix de 10 000 000 € ou une
+  // note de 50 000 lettres serait refusé par la base en ligne
   return {
     etat: d.get("etat"),
     statut: d.get("statut"),
-    prix: d.get("prix") === "" ? null : Number(d.get("prix")),
-    dateAchat: d.get("dateAchat"),
-    notes: d.get("notes").trim()
+    prix: prixValide(d.get("prix")),
+    dateAchat: dateValide(d.get("dateAchat")),
+    notes: texteValide(d.get("notes"), LIMITES.notes)
   };
 }
 
@@ -327,7 +329,7 @@ $("btn-jaquette").addEventListener("click", () => {
 $("choix-jaquette").addEventListener("click", e => {
   if (e.target.closest("[data-fermer-choix]")) { $("choix-jaquette").hidden = true; return; }
   const option = e.target.closest("[data-fichier]");
-  if (!option) return;
+  if (!option || !Collection.trouver(etat.jeuOuvert)) return;
   Collection.modifier(etat.jeuOuvert, { fichier: option.dataset.fichier });
   const jeu = Collection.trouver(etat.jeuOuvert);
   dessinerBoitierDetail(jeu);
@@ -339,6 +341,9 @@ $("choix-jaquette").addEventListener("click", e => {
 $("form-detail").addEventListener("submit", e => {
   e.preventDefault(); // sinon le navigateur recharge la page
   const jeu = Collection.trouver(etat.jeuOuvert);
+  // Le jeu a pu disparaître pendant que la fiche était ouverte (supprimé sur un autre appareil,
+  // puis la synchronisation est passée) : on ne plante pas, on prévient.
+  if (!jeu) { fermerFenetres(); notifier("Ce jeu n'est plus dans ta collection (supprimé sur un autre appareil ?)"); return; }
   Collection.modifier(jeu.id, lireChamps(e.target));
   rafraichirDos($("detail-scene").querySelector(".boitier"), jeu);
   afficherCollection();
@@ -354,7 +359,7 @@ $("btn-confirmer-suppr").addEventListener("click", () => {
   Collection.supprimer(etat.jeuOuvert);
   fermerFenetres();
   afficherCollection();
-  notifier(jeu.titre + " retiré de ta collection");
+  if (jeu) notifier(jeu.titre + " retiré de ta collection");
 });
 
 /* ======================= FENÊTRE AJOUT ======================= */
@@ -525,7 +530,7 @@ $("titre-manuel").addEventListener("input", afficherApercu);
 
 // Depuis la fiche d'un jeu : le mettre dans la wishlist plutôt que dans la collection
 $("btn-ajout-wishlist").addEventListener("click", () => {
-  const titre = etat.choix ? etat.choix.titre : $("titre-manuel").value.trim();
+  const titre = etat.choix ? etat.choix.titre : texteValide($("titre-manuel").value, LIMITES.titre);
   if (!titre) { $("titre-manuel").focus(); return; }
   const version = etat.choix?.versions.find(v => v.fichier === etat.fichierChoisi);
   if (Wishlist.contient(titre)) {
@@ -549,7 +554,7 @@ $("form-ajout").addEventListener("submit", e => {
   e.preventDefault();
   const version = etat.choix?.versions.find(v => v.fichier === etat.fichierChoisi);
   const nouveau = Collection.ajouter({
-    titre: etat.choix ? etat.choix.titre : $("titre-manuel").value.trim(),
+    titre: etat.choix ? etat.choix.titre : texteValide($("titre-manuel").value, LIMITES.titre),
     fichier: etat.fichierChoisi,
     region: version ? version.region : "",
     ...lireChamps(e.target)   // "..." = on recopie tous les champs du formulaire ici

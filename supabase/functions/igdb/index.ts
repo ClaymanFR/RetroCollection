@@ -27,18 +27,40 @@
 const PLATEFORMES: Record<string, number> = { ps2: 8, wii: 5 };
 const MAX_TITRES = 10;   // au plus 10 titres par appel (IGDB limite à 4 requêtes par seconde)
 
-// Le navigateur demande d'abord la permission d'appeler la fonction depuis ton site (CORS)
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+// SÉCURITÉ : les sites qui ont le droit d'appeler cette fonction depuis un navigateur (CORS).
+// Un autre site ne pourra pas l'utiliser. Quand le site sera en ligne (GitHub Pages),
+// ajoute son adresse ici (ex. "https://ton-pseudo.github.io") puis redéploie.
+const ORIGINES = ["http://127.0.0.1:5500", "http://localhost:5500"];
 
-function repondre(corps: unknown, statut = 200): Response {
+// Le navigateur demande d'abord la permission d'appeler la fonction depuis ton site (CORS)
+function cors(req: Request) {
+  const origine = req.headers.get("Origin") || "";
+  return {
+    "Access-Control-Allow-Origin": ORIGINES.includes(origine) ? origine : ORIGINES[0],
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
+function repondre(req: Request, corps: unknown, statut = 200): Response {
   return new Response(JSON.stringify(corps), {
     status: statut,
-    headers: { ...CORS, "Content-Type": "application/json" },
+    headers: { ...cors(req), "Content-Type": "application/json" },
   });
+}
+
+/* ---------- SÉCURITÉ : pas plus de 30 appels par minute et par personne ----------
+   Sinon quelqu'un de connecté pourrait appeler la fonction en boucle, et Twitch pourrait
+   bloquer ton application IGDB. (Le compteur est gardé en mémoire : il repart à zéro quand
+   la fonction "s'endort", ce qui suffit pour arrêter un abus.) */
+const appelsParPersonne = new Map<string, number[]>();
+function tropDAppels(userId: string): boolean {
+  const maintenant = Date.now();
+  const recents = (appelsParPersonne.get(userId) || []).filter(t => maintenant - t < 60000);
+  recents.push(maintenant);
+  appelsParPersonne.set(userId, recents);
+  return recents.length > 30;
 }
 
 /* ---------- Le jeton Twitch ----------
@@ -59,15 +81,18 @@ async function jetonTwitch(clientId: string, secret: string): Promise<string> {
 
 /* ---------- Vérifier que la personne est connectée ----------
    Le site envoie le jeton de connexion de l'utilisateur (Authorization: Bearer ...).
-   On demande à Supabase à qui il appartient : s'il n'est pas valide, on refuse. */
-async function utilisateurConnecte(req: Request): Promise<boolean> {
+   On demande à Supabase à qui il appartient : s'il n'est pas valide, on refuse.
+   Renvoie l'id de l'utilisateur, ou null. */
+async function utilisateurConnecte(req: Request): Promise<string | null> {
   const auth = req.headers.get("Authorization") || "";
-  if (!auth.startsWith("Bearer ")) return false;
+  if (!auth.startsWith("Bearer ")) return null;
   const cle = req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY") || "";
   const rep = await fetch(Deno.env.get("SUPABASE_URL") + "/auth/v1/user", {
     headers: { Authorization: auth, apikey: cle },
   });
-  return rep.ok;
+  if (!rep.ok) return null;
+  const utilisateur = await rep.json().catch(() => null);
+  return typeof utilisateur?.id === "string" ? utilisateur.id : null;
 }
 
 /* ---------- Choisir le bon jeu parmi les résultats ----------
@@ -130,15 +155,17 @@ const CHAMPS = [
 ].join(",");
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  if (req.method !== "POST") return repondre({ erreur: "Utilise POST" }, 405);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  if (req.method !== "POST") return repondre(req, { erreur: "Utilise POST" }, 405);
 
   try {
-    if (!(await utilisateurConnecte(req))) return repondre({ erreur: "Connecte-toi pour utiliser IGDB" }, 401);
+    const userId = await utilisateurConnecte(req);
+    if (!userId) return repondre(req, { erreur: "Connecte-toi pour utiliser IGDB" }, 401);
+    if (tropDAppels(userId)) return repondre(req, { erreur: "Trop de recherches d'un coup : réessaie dans une minute" }, 429);
 
     const clientId = Deno.env.get("IGDB_CLIENT_ID");
     const secret = Deno.env.get("IGDB_CLIENT_SECRET");
-    if (!clientId || !secret) return repondre({ erreur: "Secrets IGDB_CLIENT_ID / IGDB_CLIENT_SECRET manquants dans Supabase" }, 500);
+    if (!clientId || !secret) return repondre(req, { erreur: "Secrets IGDB_CLIENT_ID / IGDB_CLIENT_SECRET manquants dans Supabase" }, 500);
 
     // On vérifie ce que le site envoie (on ne fait jamais confiance à ce qui vient de l'extérieur)
     const corps = await req.json().catch(() => ({}));
@@ -146,8 +173,8 @@ Deno.serve(async (req: Request) => {
     const titres: string[] = Array.isArray(corps.titres)
       ? corps.titres.filter((t: unknown) => typeof t === "string" && t.trim()).map((t: string) => t.trim().slice(0, 150))
       : [];
-    if (!plateforme) return repondre({ erreur: "console doit être \"ps2\" ou \"wii\"" }, 400);
-    if (!titres.length || titres.length > MAX_TITRES) return repondre({ erreur: "Entre 1 et " + MAX_TITRES + " titres" }, 400);
+    if (!plateforme) return repondre(req, { erreur: "console doit être \"ps2\" ou \"wii\"" }, 400);
+    if (!titres.length || titres.length > MAX_TITRES) return repondre(req, { erreur: "Entre 1 et " + MAX_TITRES + " titres" }, 400);
 
     const entetes = { "Client-ID": clientId, Authorization: "Bearer " + (await jetonTwitch(clientId, secret)) };
 
@@ -209,17 +236,22 @@ Deno.serve(async (req: Request) => {
       }
       return meilleurJeu;
     };
-    for (let i = 0; i < titres.length; i++) {
-      if (!choix[i]) choix[i] = await traduire(titres[i]).catch(() => null);
+    // Chaque deuxième chance coûte 3 requêtes à IGDB : 3 au maximum par appel
+    // (sinon 10 titres bidon = 40 requêtes, de quoi dépasser la limite d'IGDB)
+    let secondesChances = 0;
+    for (let i = 0; i < titres.length && secondesChances < 3; i++) {
+      if (choix[i]) continue;
+      secondesChances++;
+      choix[i] = await traduire(titres[i]).catch(() => null);
     }
 
     const resultats = titres.map((titre, i) => ({ titre, jeu: choix[i] ? simplifier(choix[i], plateforme) : null }));
     // Mode diagnostic ({ debug: true }) : on renvoie aussi les requêtes et les noms trouvés par IGDB
     if (corps.debug) {
-      return repondre({ resultats, diagnostic: reponses.map(r => ({ requete: r.requete, trouves: r.jeux.map(j => j.name) })) });
+      return repondre(req, { resultats, diagnostic: reponses.map(r => ({ requete: r.requete, trouves: r.jeux.map(j => j.name) })) });
     }
-    return repondre({ resultats });
+    return repondre(req, { resultats });
   } catch (err) {
-    return repondre({ erreur: (err as Error).message }, 500);
+    return repondre(req, { erreur: (err as Error).message }, 500);
   }
 });

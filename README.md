@@ -245,6 +245,34 @@ Si un jeu reste introuvable, le bouton **Réessayer** de la fiche oublie le rés
 
 Les images viennent du dépôt communautaire libretro-thumbnails, qui contient parfois des erreurs. Par exemple, la jaquette « Star Wars - Episode III - La Revanche des Sith (France) » est en réalité l'allemande. Le bouton **🖼 Changer la jaquette** de la fiche propose toutes les jaquettes du même jeu : ses autres régions et ses traductions (`Catalogue.traductions()`). Choisir une image change le champ `fichier` du jeu. La tranche, la capture du dos et la synchronisation suivent, mais le titre et la région de ton exemplaire ne changent pas.
 
+### 20. La sécurité (relecture du 28 novembre 2026)
+
+Le site a été relu en entier, en suivant les failles les plus courantes sur Internet (la liste **OWASP Top 10**). Voici les protections, et où elles sont.
+
+**1. Le XSS (injection de code dans la page).** Tout texte qui vient de toi, d'un fichier importé ou d'internet passe par `esc()` avant d'aller dans du HTML (ou par `textContent`). Testé avec des titres, des notes et des fichiers piégés (`<img onerror=…>`, `<svg onload=…>`) : rien ne s'exécute. Attention, `esc()` ne suffit pas pour une **adresse** : un lien `javascript:…` resterait cliquable. Les adresses venues de l'extérieur sont donc vérifiées avant d'aller dans un `href` ou un `src` : le lien IGDB doit commencer par `https://www.igdb.com/`, et la photo du compte par `https://`.
+
+**2. La CSP (*Content Security Policy*)**, dans le `<head>` d'`index.html`. Elle dit au navigateur d'où la page a le droit de charger du code, des images et des polices. Tout le reste est bloqué. C'est une deuxième barrière : même si un `<script>` arrivait dans la page, il ne serait pas exécuté. Le petit script de Live Server est autorisé grâce à son empreinte (`sha256-…`). **Si tu ajoutes un service** (une API, des images d'un autre site), ajoute-le à la CSP. Sinon il sera bloqué, et la console F12 te dira ce qui a été bloqué.
+
+**3. L'empreinte SRI** de la bibliothèque Supabase (`integrity="sha384-…"`). La version est fixée (2.119.2). Si le CDN servait un autre fichier, le navigateur refuserait de l'exécuter. Pour changer de version, il faut recalculer l'empreinte :
+```
+curl -sL https://cdn.jsdelivr.net/npm/@supabase/supabase-js@VERSION/dist/umd/supabase.js | openssl dgst -sha384 -binary | openssl base64 -A
+```
+
+**4. Les données importées.** On ne fait jamais confiance à un fichier. `nettoyerJeu()` (dans `collection.js`) ne garde que des valeurs du bon type et dans les limites (`LIMITES`) : titre de 300 caractères maximum, notes de 2 000, prix entre 0 et 999 999,99, date qui existe vraiment. Deux jeux ne peuvent plus avoir le même `id` (avant, supprimer l'un supprimait l'autre). Le piège `ETATS["__proto__"]` est évité avec `Object.hasOwn`.
+
+**5. L'injection de formule CSV.** Excel exécute une cellule qui commence par `=`, `+`, `-` ou `@`. L'export met une apostrophe devant (`'=…`), et l'import l'enlève.
+
+**6. La base (Supabase).** Les `grant` et la RLS empêchent un visiteur anonyme de lire, d'ajouter ou de supprimer quoi que ce soit (testé). En plus, `schema.sql` fixe des **limites** : longueur des textes, et 5 000 jeux au plus par personne. Une fois le site public, personne ne pourra remplir la base. La synchronisation n'envoie que des lignes valides. Si la base en refuse une quand même, les autres passent : la synchro ne reste jamais bloquée.
+
+**7. La fonction IGDB.** Le secret Twitch reste chez Supabase. La fonction refuse les personnes non connectées, n'accepte que les appels venant de ton site (CORS, liste `ORIGINES`), et limite chaque personne à 30 appels par minute.
+
+**8. Les secrets.** Aucun secret dans le code ni dans l'historique Git (vérifié). L'URL Supabase et la clé *publishable* sont faites pour être publiques.
+
+**Ce qui reste à savoir :**
+- quand on se déconnecte, la collection **reste dans le navigateur** (c'est voulu, pour ne jamais perdre de jeux). Sur un ordinateur partagé, quelqu'un pourrait la voir avec F12 ;
+- GitHub Pages ne permet pas d'interdire l'affichage du site dans une autre page (*clickjacking*). Le risque est faible ici : aucune action dangereuse ne se fait en un clic ;
+- à la publication (étape 5), il faudra ajouter l'adresse du site dans la CSP, dans `ORIGINES` (fonction IGDB) et dans Supabase / Google.
+
 ## Idées pour continuer (pour t'entraîner)
 
 - **Facile** : ajouter un champ « Langue » ou « Note /10 » au formulaire (`remplirChamps` et `lireChamps`, puis l'afficher dans `htmlDos`).

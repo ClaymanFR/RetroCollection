@@ -30,7 +30,8 @@ const Wishlist = {
   charger() {
     try {
       const texte = localStorage.getItem(cleWishlist());
-      this.items = texte ? JSON.parse(texte) : [];
+      const lus = texte ? JSON.parse(texte) : [];
+      this.items = Array.isArray(lus) ? lus.filter(j => j && typeof j.titre === "string" && typeof j.id === "string") : [];
     } catch (e) {
       this.items = [];
     }
@@ -131,10 +132,10 @@ function afficherWishlist() {
         ${possede ? `<span class="wish-ligne__deja">✓ Tu l'as déjà en collection</span>` : ""}
         <div class="wish-ligne__champs">
           <label class="wish-prix">Max
-            <input class="champ" type="number" min="0" step="0.5" placeholder="—" value="${esc(item.prixMax ?? "")}" data-champ="prixMax">
+            <input class="champ" type="number" min="0" max="999999" step="0.5" placeholder="—" value="${esc(item.prixMax ?? "")}" data-champ="prixMax">
             €
           </label>
-          <input class="champ wish-note" type="text" placeholder="Note : version, état voulu…" value="${esc(item.note || "")}" data-champ="note">
+          <input class="champ wish-note" type="text" maxlength="${LIMITES.notes}" placeholder="Note : version, état voulu…" value="${esc(item.note || "")}" data-champ="note">
         </div>
       </div>
       <div class="wish-ligne__actions">
@@ -145,9 +146,10 @@ function afficherWishlist() {
     // "change" se déclenche quand on quitte un champ après l'avoir modifié
     ligne.querySelectorAll("[data-champ]").forEach(champ => {
       champ.addEventListener("change", () => {
+        // validé comme à l'import (collection.js) : la base en ligne refuserait un prix ou une note hors limites
         const valeur = champ.dataset.champ === "prixMax"
-          ? (champ.value === "" ? null : Number(champ.value))
-          : champ.value.trim();
+          ? prixValide(champ.value)
+          : texteValide(champ.value, LIMITES.notes);
         Wishlist.modifier(item.id, { [champ.dataset.champ]: valeur });
       });
     });
@@ -187,7 +189,7 @@ function wishlistTrouve(id) {
 
 function afficherResultatsWishlist() {
   const zone = $("wish-resultats");
-  const texte = $("wish-recherche").value.trim();
+  const texte = texteValide($("wish-recherche").value, LIMITES.titre);
   if (!Catalogue.pret) {
     zone.innerHTML = texte ? `<p class="aucun">Le catalogue est encore en cours de chargement…</p>` : "";
     return;

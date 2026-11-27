@@ -3,6 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- SÉCURITÉ : la "Content Security Policy" (CSP) dit au navigateur d'où la page a le droit de
+       charger du code, des images, des polices... Tout le reste est BLOQUÉ. Si un jour un pirate
+       arrivait à glisser un <script> dans la page (une faille XSS), le navigateur refuserait de
+       l'exécuter. C'est une deuxième barrière, en plus de esc().
+         script-src  : nos fichiers, la bibliothèque Supabase (jsDelivr), et le petit script que
+                       Live Server ajoute pour recharger la page (autorisé par son empreinte sha256)
+         connect-src : à qui le JavaScript peut parler (GitHub, Supabase, Live Server)
+         img-src     : les jaquettes (GitHub), IGDB, la photo du compte Google
+       Si tu ajoutes un nouveau service, il faudra l'ajouter ici (sinon il sera bloqué :
+       regarde la console F12, le navigateur dit ce qu'il a bloqué). -->
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self' https://cdn.jsdelivr.net 'sha256-vvt4KWwuNr51XfE5m+hzeNEGhiOfZzG97ccfqGsPwvE=';
+    style-src 'self' https://fonts.googleapis.com;
+    font-src https://fonts.gstatic.com;
+    img-src 'self' https://raw.githubusercontent.com https://images.igdb.com https://*.googleusercontent.com;
+    connect-src 'self' https://api.github.com https://lizjromsueumesqiqhdz.supabase.co wss://lizjromsueumesqiqhdz.supabase.co ws://127.0.0.1:5500;
+    object-src 'none';
+    base-uri 'self';
+    form-action 'self'">
+  <!-- N'envoie pas l'adresse de la page aux sites dont on charge des images (vie privée) -->
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>RetroCollection — Ma collection PS2</title>
 
   <!-- Police depuis Google Fonts (si tu es hors ligne, le navigateur prend une police de secours) -->
@@ -173,7 +196,7 @@
         <div class="fiche__apercu" id="ajout-apercu"></div>
         <h2 id="ajout-titre"></h2>
         <label class="etiquette" id="label-titre-manuel" hidden>Titre
-          <input class="champ" id="titre-manuel" required>
+          <input class="champ" id="titre-manuel" required maxlength="300">
         </label>
         <div id="ajout-versions"></div>
         <div id="ajout-champs"></div>
@@ -250,8 +273,14 @@
   <script src="js/echange.js" defer></script>
   <script src="js/recommandations.js" defer></script>
   <script src="js/igdb.js" defer></script>
-  <!-- Le login : d'abord la bibliothèque Supabase (depuis un CDN, elle crée la variable "supabase"), puis notre code -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <!-- Le login : d'abord la bibliothèque Supabase (depuis un CDN, elle crée la variable "supabase"), puis notre code.
+       SÉCURITÉ : la version est FIXÉE (2.119.2) et "integrity" est l'empreinte du fichier. Si le CDN
+       était piraté et servait un autre fichier, l'empreinte ne correspondrait plus et le navigateur
+       refuserait de l'exécuter (ce fichier a accès à ta connexion). Pour changer de version, il faut
+       recalculer l'empreinte (voir README, section 20). -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"
+          integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ"
+          crossorigin="anonymous" defer></script>
   <script src="js/compte.js" defer></script>
 </body>
 </html>
