@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RetroCollection — Ma collection PS2</title>
+
+  <!-- Police depuis Google Fonts (si tu es hors ligne, le navigateur prend une police de secours) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Outfit:wght@400;500;600&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Décor de fond. PS2 : dégradé bleu nuit avec des orbes lumineuses qui voyagent par trois.
+       Wii : fond clair avec des bulles et des vagues douces. Tout est dessiné par js/fond.js
+       dans le canvas ; le dégradé de base vient du CSS (selon <html data-console>). -->
+  <div class="decor" aria-hidden="true">
+    <div class="decor__halo"></div>
+    <canvas id="orbes"></canvas>
+  </div>
+
+  <!-- ===== CHOIX DE LA CONSOLE (PS2 / Wii) : chacune a sa collection, sa wishlist et son catalogue ===== -->
+  <nav class="consoles" aria-label="Console">
+    <div class="consoles__groupe" role="group">
+      <button class="consoles__btn actif" data-console="ps2" aria-pressed="true">PS2</button>
+      <button class="consoles__btn" data-console="wii" aria-pressed="false">Wii</button>
+    </div>
+  </nav>
+
+  <!-- ===== EN-TÊTE ===== -->
+  <header class="entete">
+    <div class="entete__titre">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>Ma collection PS2</h1>
+        <p class="stats" id="stats">0 jeu</p>
+      </div>
+    </div>
+    <div class="entete__actions">
+      <button class="btn btn--discret" id="btn-reco" title="Des jeux à découvrir, d'après ta collection">✦ Recommandations</button>
+      <button class="btn btn--discret" id="btn-wishlist" title="Les jeux que tu cherches (pour les brocantes)">
+        ★ Wishlist <span class="compteur" id="compteur-wishlist" hidden>0</span>
+      </button>
+      <div class="menu-export">
+        <button class="btn btn--discret" id="btn-exporter" aria-haspopup="true" aria-expanded="false"
+                title="Télécharger ta collection dans un fichier">Exporter ▾</button>
+        <div class="menu-export__liste" id="menu-export" hidden>
+          <div class="menu-export__portee" id="portee-export" role="group" aria-label="Quelle console exporter ?">
+            <button data-portee="ps2">PS2</button>
+            <button data-portee="wii">Wii</button>
+            <button data-portee="both">Les deux</button>
+          </div>
+          <button data-export="json"><b>Sauvegarde</b><small>.json · restaure tout, wishlist comprise</small></button>
+          <button data-export="csv"><b>Tableur</b><small>.csv · Excel ou Google Sheets, réimportable</small></button>
+          <button data-export="txt"><b>Liste texte</b><small>.txt · lisible, à imprimer, réimportable</small></button>
+        </div>
+      </div>
+      <label class="btn btn--discret" title="Recharger une sauvegarde (.json) ou ajouter une liste (.csv, .txt)">
+        Importer
+        <input type="file" id="input-importer" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden>
+      </label>
+      <button class="btn btn--principal" id="btn-ajouter">+ Ajouter un jeu</button>
+    </div>
+  </header>
+
+  <!-- ===== BARRE D'OUTILS (filtres) ===== -->
+  <section class="outils">
+    <input type="search" id="filtre-texte" class="champ" placeholder="Filtrer ma collection…">
+    <select id="filtre-statut" class="champ">
+      <option value="">Tous les statuts</option>
+      <option value="pas-commence">Pas commencé</option>
+      <option value="en-cours">En cours</option>
+      <option value="termine">Terminé</option>
+      <option value="cent">100 %</option>
+      <option value="__off">⊘ Désactiver les statuts</option>
+    </select>
+    <!-- Quand les statuts sont désactivés, la liste ci-dessus est remplacée par ce bouton -->
+    <button type="button" class="filtre-wish" id="btn-statuts" title="Réafficher les statuts (pas commencé, terminé…) sous les jeux" hidden>Activer les statuts</button>
+    <select id="tri" class="champ" aria-label="Trier">
+      <option value="recent">Ajoutés récemment</option>
+      <option value="ancien">Ajoutés en premier</option>
+      <option value="titre">Titre A → Z</option>
+      <option value="titre-inv">Titre Z → A</option>
+      <option value="prix-desc">Prix payé : du plus cher</option>
+      <option value="prix-asc">Prix payé : du moins cher</option>
+      <option value="sortie-desc">Date de sortie : récents d'abord</option>
+      <option value="sortie-asc">Date de sortie : anciens d'abord</option>
+    </select>
+    <button type="button" class="filtre-wish" id="filtre-wishlist" aria-pressed="true" title="Afficher ou cacher les jeux de ta wishlist dans la collection">★ Wishlist</button>
+    <div class="bascule" role="group" aria-label="Affichage">
+      <button class="bascule__btn actif" data-vue="jaquettes">Jaquettes</button>
+      <button class="bascule__btn" data-vue="etagere">Étagère</button>
+    </div>
+  </section>
+
+  <!-- ===== LA COLLECTION ===== -->
+  <main>
+    <div id="collection" class="collection"></div>
+
+    <div id="vide" class="vide" hidden>
+      <div class="vide__boite"></div>
+      <h2>Ton étagère est vide</h2>
+      <p id="vide-texte">Ajoute ton premier jeu : cherche-le parmi tous les jeux PS2.</p>
+      <button class="btn btn--principal" id="btn-ajouter-vide">+ Ajouter un jeu</button>
+    </div>
+  </main>
+
+  <!-- ===== FENÊTRE : DÉTAIL D'UN JEU (boîtier 3D en grand) ===== -->
+  <div class="fenetre" id="fenetre-detail" hidden>
+    <div class="fenetre__fond" data-fermer></div>
+    <div class="detail">
+      <button class="fermer" data-fermer aria-label="Fermer">✕</button>
+
+      <div class="detail__scene" id="detail-scene">
+        <!-- le boîtier 3D est inséré ici par le JavaScript -->
+      </div>
+      <p class="astuce">Glisse pour tourner le boîtier</p>
+      <div class="detail__boutons">
+        <button class="btn" id="btn-retourner">↻ Retourner</button>
+      </div>
+
+      <form class="fiche" id="form-detail">
+        <h2 id="detail-titre"></h2>
+        <p class="sortie" id="detail-sortie" hidden></p>
+        <div id="detail-champs"></div>
+        <div class="fiche__actions">
+          <button type="submit" class="btn btn--principal">Enregistrer</button>
+          <button type="button" class="btn btn--danger" id="btn-supprimer">Supprimer</button>
+        </div>
+        <div class="confirmation" id="confirmation" hidden>
+          <span>Retirer ce jeu de ta collection ?</span>
+          <button type="button" class="btn btn--danger" id="btn-confirmer-suppr">Oui, retirer</button>
+          <button type="button" class="btn" id="btn-annuler-suppr">Non</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== FENÊTRE : AJOUTER UN JEU (recherche dans le catalogue) ===== -->
+  <div class="fenetre" id="fenetre-ajout" hidden>
+    <div class="fenetre__fond" data-fermer></div>
+    <div class="ajout">
+      <button class="fermer" data-fermer aria-label="Fermer">✕</button>
+
+      <div class="ajout__recherche">
+        <h2>Ajouter un jeu</h2>
+        <input type="search" id="recherche" class="champ champ--grand" placeholder="Tape un titre : Kingdom Hearts, Jak, Ratchet…" autocomplete="off">
+        <p class="etat-catalogue" id="etat-catalogue">Chargement du catalogue…</p>
+        <div class="resultats" id="resultats"></div>
+        <button class="lien" id="btn-manuel">Je ne trouve pas mon jeu → l'ajouter à la main</button>
+      </div>
+
+      <form class="fiche fiche--ajout" id="form-ajout" hidden>
+        <div class="fiche__apercu" id="ajout-apercu"></div>
+        <h2 id="ajout-titre"></h2>
+        <label class="etiquette" id="label-titre-manuel" hidden>Titre
+          <input class="champ" id="titre-manuel" required>
+        </label>
+        <div id="ajout-versions"></div>
+        <div id="ajout-champs"></div>
+        <p class="deja" id="ajout-deja" hidden></p>
+        <div class="fiche__actions">
+          <button type="submit" class="btn btn--principal">Ajouter à ma collection</button>
+          <button type="button" class="btn" id="btn-ajout-wishlist" title="Je ne l'ai pas : le noter dans ma wishlist">★ Wishlist</button>
+          <button type="button" class="btn" id="btn-retour">Retour</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== FENÊTRE : WISHLIST (les jeux qu'on cherche) ===== -->
+  <div class="fenetre" id="fenetre-wishlist" hidden>
+    <div class="fenetre__fond" data-fermer></div>
+    <div class="ajout wish">
+      <button class="fermer" data-fermer aria-label="Fermer">✕</button>
+
+      <div class="wish__tete">
+        <h2>Ma wishlist</h2>
+        <span class="etat-catalogue" id="wish-total"></span>
+        <button class="btn btn--discret" id="btn-wish-copier" title="Copier la liste en texte, à coller dans une note">Copier la liste</button>
+      </div>
+
+      <input type="search" id="wish-recherche" class="champ champ--grand" placeholder="Cherche un jeu à ajouter : Ico, Okami, Jak…" autocomplete="off">
+      <div class="wish__resultats" id="wish-resultats"></div>
+
+      <div class="wish__liste" id="wish-liste"></div>
+    </div>
+  </div>
+
+  <!-- ===== FENÊTRE : RECOMMANDATIONS (des jeux à découvrir) ===== -->
+  <div class="fenetre" id="fenetre-reco" hidden>
+    <div class="fenetre__fond" data-fermer></div>
+    <div class="ajout reco">
+      <button class="fermer" data-fermer aria-label="Fermer">✕</button>
+
+      <div class="wish__tete">
+        <h2>Recommandations</h2>
+        <span class="etat-catalogue" id="reco-sous-titre"></span>
+      </div>
+      <div class="reco__source" id="reco-source" role="group" aria-label="Sur quoi se baser ?">
+        <span>Se baser sur :</span>
+        <button data-source="wish">Mes jeux + ma wishlist</button>
+        <button data-source="jeux">Mes jeux seulement</button>
+      </div>
+
+      <div class="reco__liste" id="reco-liste"></div>
+      <button class="btn btn--discret reco__plus" id="reco-plus" hidden>Voir d'autres idées</button>
+    </div>
+  </div>
+
+  <!-- Petit message temporaire en bas de l'écran -->
+  <div class="toast" id="toast" role="status"></div>
+
+  <!--
+    Les scripts sont chargés dans l'ordre : chaque fichier utilise ce que
+    les précédents ont défini. "defer" = on attend que le HTML soit lu.
+  -->
+  <script src="js/consoles.js" defer></script>
+  <script src="js/mots-cles.js" defer></script>
+  <script src="js/catalogue.js" defer></script>
+  <script src="js/dates-sortie.js" defer></script>
+  <script src="js/populaires-wii.js" defer></script>
+  <script src="js/populaires.js" defer></script>
+  <script src="js/collection.js" defer></script>
+  <script src="js/boitier.js" defer></script>
+  <script src="js/fond.js" defer></script>
+  <script src="js/app.js" defer></script>
+  <script src="js/wishlist.js" defer></script>
+  <script src="js/echange.js" defer></script>
+  <script src="js/recommandations.js" defer></script>
+</body>
+</html>

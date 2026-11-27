@@ -1,0 +1,13 @@
+# Fichiers créés par Windows / VS Code
+Thumbs.db
+desktop.ini
+.vscode/
+
+# Tes sauvegardes exportées (données perso, pas dans un dépôt public)
+collection-*.json
+*.csv
+
+# Pour plus tard : secrets et dépendances
+.env
+.env.*
+node_modules/
