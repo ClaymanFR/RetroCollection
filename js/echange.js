@@ -37,8 +37,9 @@ function ecrireDonnees(id, jeux, wishlist) {
     Collection.jeux = jeux;  Collection.sauver();
     Wishlist.items = wishlist;  Wishlist.sauver();
   } else {
-    localStorage.setItem(Machine.cle("collection", id), JSON.stringify(jeux));
-    localStorage.setItem(Machine.cle("wishlist", id), JSON.stringify(wishlist));
+    // l'autre console : on passe aussi par enregistrerListe, pour que l'import parte en ligne
+    enregistrerListe("collection", id, jeux);
+    enregistrerListe("wishlist", id, wishlist);
   }
 }
 

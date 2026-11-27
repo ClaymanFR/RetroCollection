@@ -787,6 +787,12 @@ select.champ option { background: var(--option-fond, #0c1230); }
 }
 .compte__avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .compte__nom { font: 600 14px/1 var(--titre); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* L'indicateur de synchronisation (js/synchro.js écrit data-etat : ok, envoi, erreur) */
+.compte__synchro { font-size: 12px; font-weight: 600; color: var(--gris); white-space: nowrap; cursor: help; }
+.compte__synchro[data-etat="ok"] { color: var(--vert); }
+.compte__synchro[data-etat="erreur"] { color: var(--orange); }
+:root[data-console="wii"] .compte__synchro[data-etat="ok"] { color: #1f9a63; }
+:root[data-console="wii"] .compte__synchro[data-etat="erreur"] { color: #b8650a; }
 .compte__connecte .lien { padding: 4px 10px; font-size: 14px; color: var(--gris); }
 .compte__connecte .lien:hover { color: var(--texte); }
 .consoles + .entete { padding-top: 22px; }

@@ -37,7 +37,7 @@ const Wishlist = {
   },
 
   sauver() {
-    localStorage.setItem(cleWishlist(), JSON.stringify(this.items));
+    enregistrerListe("wishlist", Machine.id, this.items);   // localStorage + envoi en ligne (synchro.js)
     etat.souhaitsModifies = true;   // app.js redessinera la page principale (jeux grisés) à la fermeture de la fenêtre
   },
 

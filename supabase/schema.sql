@@ -68,3 +68,18 @@ create policy "Retirer de ma wishlist" on public.wishlist for delete to authenti
 --  donc sans ces lignes l'API ne peut toucher à aucune table)
 grant select, insert, update, delete on public.collection to authenticated;
 grant select, insert, update, delete on public.wishlist   to authenticated;
+
+-- ============ ÉTAPE 3 : LA SYNCHRONISATION (voir js/synchro.js) ============
+-- Deux colonnes pour ne JAMAIS perdre un jeu quand on utilise plusieurs appareils :
+--   modifie_le  = quand ce jeu a été modifié pour la dernière fois (sur n'importe quel
+--                 appareil). Si deux appareils ont modifié le même jeu, le plus récent gagne.
+--   supprime_le = quand ce jeu a été supprimé (null s'il ne l'est pas). On ne supprime pas
+--                 vraiment la ligne : on la marque. Comme ça, un autre appareil qui a encore
+--                 le jeu en mémoire apprend qu'il a été supprimé, au lieu de le renvoyer.
+-- ("if not exists" : on peut relancer ce bloc sans erreur)
+alter table public.collection
+  add column if not exists modifie_le  timestamptz not null default now(),
+  add column if not exists supprime_le timestamptz;
+alter table public.wishlist
+  add column if not exists modifie_le  timestamptz not null default now(),
+  add column if not exists supprime_le timestamptz;

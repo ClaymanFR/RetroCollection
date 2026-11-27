@@ -31,6 +31,7 @@ RetroCollection/
     ├── wishlist.js  la liste des jeux que tu cherches (brocantes)
     ├── echange.js   exporter / importer (.json, .csv, .txt)
     ├── recommandations.js  les jeux conseillés d'après ta collection
+    ├── synchro.js   envoie ta collection en ligne et la fusionne entre tes appareils
     └── compte.js    se connecter avec Google (via Supabase)
 supabase/
 └── schema.sql       la structure de la base de données (tables, sécurité)
@@ -202,7 +203,23 @@ Dans `compte.js`, l'URL du projet et la clé *publishable* sont écrites en clai
 
 Côté code : la bibliothèque Supabase est chargée depuis un CDN (une balise `<script>`, sans installation) et crée la variable `supabase`. `Compte.init()` fabrique le client, puis `onAuthStateChange` est appelé au démarrage et à chaque connexion ou déconnexion : c'est le seul endroit qui met à jour le bouton (`afficherCompte()`). Le nom de la personne est mis avec `textContent`, jamais `innerHTML`, pour la même raison que `esc()` (la faille XSS).
 
-⚠ Le login demande une adresse `http://` : lance le site avec **Live Server** (`http://127.0.0.1:5500`), pas en double-cliquant. Pour l'instant, se connecter ne change rien à ta collection, qui est toujours dans le `localStorage`.
+⚠ Le login demande une adresse `http://` : lance le site avec **Live Server** (`http://127.0.0.1:5500`), pas en double-cliquant.
+
+### 17. La synchronisation, sans jamais perdre un jeu (`synchro.js`)
+
+Le principe s'appelle **« local d'abord »** : le `localStorage` reste la copie de travail. La page lit et écrit toujours dedans, donc tout reste instantané et marche même sans être connecté ou sans internet. En plus, quand tu es connecté, chaque changement part vers la base, en arrière-plan. Le petit indicateur à côté de ton nom indique où on en est : **☁ À jour**, **⟳ Envoi…** ou **⚠ En attente** (pas de réseau : rien n'est perdu, ça repartira tout seul).
+
+Quatre idées garantissent qu'aucun jeu ne se perd :
+1. **La file d'attente.** Chaque changement est noté dans une liste « à envoyer », elle-même rangée dans le `localStorage` (`suiviPs2.synchro.attente`). Un jeu ne quitte la file que quand la base a confirmé l'avoir reçu. Onglet fermé, pas de réseau, pas connecté : la file attend.
+2. **La date de modification** (`modifieLe` / `modifie_le`). Si le même jeu a été modifié sur deux appareils, la modification la plus récente gagne, jeu par jeu.
+3. **Les suppressions sont marquées** (`supprime_le`) au lieu d'effacer la ligne. Un autre appareil qui avait encore le jeu apprend qu'il a été supprimé, au lieu de le renvoyer.
+4. **La fusion à la connexion.** On prend les jeux de la base **et** ceux de cet appareil. Un jeu qui n'existe que sur cet appareil (ajouté avant d'avoir un compte, ou hors connexion) est envoyé, jamais jeté. Si quelqu'un d'autre se connecte sur ton navigateur, tes jeux sont mis de côté (`suiviPs2.synchro.sauvegarde`) et reviennent à ta prochaine connexion.
+
+**Comment on voit ce qui a changé ?** `Collection.sauver()` et `Wishlist.sauver()` appellent `enregistrerListe()`. Cette fonction compare la nouvelle liste à l'ancienne (encore dans le `localStorage`), jeu par jeu, grâce à une **empreinte** : le jeu transformé en texte, champs triés par ordre alphabétique. Une empreinte différente veut dire que le jeu a été modifié, et un id absent qu'il a été supprimé. Le reste du site n'a rien à savoir : qu'un jeu soit ajouté depuis la fiche, la wishlist, les recommandations ou un import, tout passe par là.
+
+**La traduction JS ↔ SQL** : `versLigne()` transforme un jeu en ligne de table (`dateAchat` → `date_achat`, `""` → `null`, millisecondes → date ISO, et une valeur inconnue devient `null` pour respecter les `check` de la base). `depuisLigne()` fait l'inverse.
+
+Pour envoyer, on utilise un **upsert** (« insert, ou update si la ligne existe déjà »), par paquets de 200. Les envois attendent 1,5 s après le dernier changement : si tu tapes une note, on n'envoie pas une requête par lettre.
 
 ## Idées pour continuer (pour t'entraîner)
 

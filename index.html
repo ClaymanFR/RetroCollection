@@ -31,12 +31,13 @@
 
     <!-- ===== COMPTE (login Google via Supabase, voir js/compte.js) ===== -->
     <div class="compte" id="compte">
-      <button class="btn btn--discret compte__connexion" id="btn-connexion" title="Pour retrouver ta collection sur tous tes appareils (bientôt)">
+      <button class="btn btn--discret compte__connexion" id="btn-connexion" title="Pour sauvegarder ta collection en ligne et la retrouver sur tous tes appareils">
         <span class="compte__g" aria-hidden="true">G</span> Se connecter avec Google
       </button>
       <div class="compte__connecte" id="compte-connecte" hidden>
         <img class="compte__avatar" id="compte-avatar" alt="" referrerpolicy="no-referrer" hidden>
         <span class="compte__nom" id="compte-nom"></span>
+        <span class="compte__synchro" id="compte-synchro" data-etat="envoi" title="Synchronisation de ta collection">⟳ Envoi…</span>
         <button class="lien" id="btn-deconnexion">Se déconnecter</button>
       </div>
     </div>
@@ -236,6 +237,7 @@
   <script src="js/dates-sortie.js" defer></script>
   <script src="js/populaires-wii.js" defer></script>
   <script src="js/populaires.js" defer></script>
+  <script src="js/synchro.js" defer></script>
   <script src="js/collection.js" defer></script>
   <script src="js/boitier.js" defer></script>
   <script src="js/fond.js" defer></script>

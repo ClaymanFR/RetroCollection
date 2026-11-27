@@ -6,8 +6,11 @@
    transforme notre tableau de jeux en texte avec JSON.stringify(),
    et on le relit avec JSON.parse().
 
-   ⚠ Les données restent dans CE navigateur, sur CE PC. Pense à faire
-   "Exporter" de temps en temps pour avoir une sauvegarde (voir echange.js).
+   Si tu es connecté avec Google, chaque changement est AUSSI envoyé à la
+   base en ligne (voir synchro.js) : le localStorage sert alors de copie
+   locale, rapide et utilisable sans internet. Sans être connecté, les
+   données restent dans CE navigateur : pense à faire "Exporter" de temps
+   en temps pour avoir une sauvegarde (voir echange.js).
 
    Il y a une collection par console (PS2, Wii) : voir consoles.js.
 
@@ -56,7 +59,9 @@ const Collection = {
   },
 
   sauver() {
-    localStorage.setItem(cleCollection(), JSON.stringify(this.jeux));
+    // enregistrerListe (synchro.js) écrit dans le localStorage ET note ce qui a changé,
+    // pour l'envoyer à la base en ligne si tu es connecté
+    enregistrerListe("collection", Machine.id, this.jeux);
   },
 
   ajouter(jeu) {

@@ -22,8 +22,9 @@
    ⚠ Le login ne marche pas en double-cliquant sur index.html (adresse
    file://) : il faut lancer le site avec Live Server (http://127.0.0.1:5500).
 
-   Pour l'instant, être connecté ne change rien à ta collection : elle est
-   toujours dans le localStorage. On la branchera sur la base à l'étape 3.
+   Une fois connecté, ta collection est synchronisée avec la base :
+   c'est synchro.js qui s'en occupe (compte.js le prévient à chaque
+   connexion / déconnexion).
    ===================================================================== */
 
 const SUPABASE_URL = "https://lizjromsueumesqiqhdz.supabase.co";
@@ -57,6 +58,10 @@ const Compte = {
     this.client.auth.onAuthStateChange((evenement, session) => {
       this.utilisateur = session ? session.user : null;
       afficherCompte();
+      // Connexion ou page rechargée : on lit la base et on la fusionne avec cet appareil (synchro.js).
+      // setTimeout(…, 0) = "juste après" : Supabase demande de ne pas l'appeler directement
+      // depuis ce rappel, sinon ses requêtes peuvent se bloquer mutuellement.
+      setTimeout(() => Synchro.changementDeCompte(), 0);
       if (this.arriveDeGoogle && session) {
         notifier("Connecté : " + this.nom());
         // On enlève "?code=..." de la barre d'adresse (il ne sert qu'une fois)
@@ -82,8 +87,13 @@ const Compte = {
   },
 
   async seDeconnecter() {
+    // On envoie d'abord ce qui attend encore. Si ça échoue (pas d'internet), rien n'est perdu :
+    // les changements restent sur cet appareil et partiront à ta prochaine connexion.
+    const toutEnvoye = await Synchro.avantDeconnexion();
     const { error } = await this.client.auth.signOut();
-    notifier(error ? "Déconnexion impossible : " + error.message : "Tu es déconnecté.");
+    if (error) notifier("Déconnexion impossible : " + error.message);
+    else notifier(toutEnvoye ? "Tu es déconnecté. Ta collection reste aussi sur cet appareil."
+                             : "Tu es déconnecté. Certains changements n'ont pas pu être envoyés : ils partiront à ta prochaine connexion.");
   },
 
   // Le prénom et nom donnés par Google (ou l'e-mail s'il n'y en a pas)
