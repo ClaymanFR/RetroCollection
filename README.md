@@ -235,6 +235,16 @@ Pour envoyer, on utilise un **upsert** (« insert, ou update si la ligne existe 
 
 Les conditions d'IGDB demandent de citer la source : « Données : IGDB.com » est affiché partout où on montre leurs infos.
 
+**Les titres traduits.** IGDB connaît surtout les noms anglais, et « La Revanche des Sith » ne trouve rien. Le site essaie donc deux choses :
+- la fonction cherche la fin du titre dans les **noms traduits** d'IGDB (`alternative_names`, `game_localizations`) ;
+- le site cherche dans le **catalogue** la version anglaise du même jeu (`Catalogue.titreAnglais()`) : les traductions commencent pareil (« Star Wars - Episode III - … »). Cette recherche est prudente, parce que deux jeux qui commencent pareil peuvent être différents : elle ne l'utilise que pour un jeu sorti dans un seul pays non anglophone, quand il n'existe qu'une seule version anglaise, et que celle-ci n'existe pas dans cette langue.
+
+Si un jeu reste introuvable, le bouton **Réessayer** de la fiche oublie le résultat gardé en cache et redemande.
+
+### 19. Changer la jaquette
+
+Les images viennent du dépôt communautaire libretro-thumbnails, qui contient parfois des erreurs. Par exemple, la jaquette « Star Wars - Episode III - La Revanche des Sith (France) » est en réalité l'allemande. Le bouton **🖼 Changer la jaquette** de la fiche propose toutes les jaquettes du même jeu : ses autres régions et ses traductions (`Catalogue.traductions()`). Choisir une image change le champ `fichier` du jeu. La tranche, la capture du dos et la synchronisation suivent, mais le titre et la région de ton exemplaire ne changent pas.
+
 ## Idées pour continuer (pour t'entraîner)
 
 - **Facile** : ajouter un champ « Langue » ou « Note /10 » au formulaire (`remplirChamps` et `lireChamps`, puis l'afficher dans `htmlDos`).

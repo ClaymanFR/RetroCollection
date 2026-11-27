@@ -139,10 +139,47 @@ const Catalogue = {
       return titreA - titreB || debutA - debutB || a.titre.length - b.titre.length;
     });
     return trouves.slice(0, max);
+  },
+
+  /* Les "traductions" d'un jeu dans le catalogue. Dans le dépôt, chaque langue est un jeu à part :
+       "Star Wars - Episode III - La Revanche des Sith" (France)
+       "Star Wars - Episode III - Revenge of the Sith"  (Europe, USA)
+       "Star Wars - Episode III - Die Rache der Sith"   (Germany)
+     On les reconnaît à leur début identique : tout sauf le dernier morceau après " - ".
+     Renvoie les AUTRES jeux du catalogue (pas celui-ci). Les jeux sans " - " n'en ont pas. */
+  traductions(titre) {
+    const morceaux = titre.split(/\s+-\s+/);
+    if (morceaux.length < 2) return [];
+    const debut = j => normaliser(j.titre.split(/\s+-\s+/).slice(0, -1).join(" "));
+    const cible = normaliser(morceaux.slice(0, -1).join(" "));
+    return this.jeux.filter(j =>
+      j.titre !== titre && j.titre.split(/\s+-\s+/).length === morceaux.length && debut(j) === cible);
+  },
+
+  /* Le titre anglais d'un jeu européen traduit (pour IGDB, qui connaît surtout les noms
+     anglais). On est PRUDENT, car deux jeux qui commencent pareil peuvent être deux jeux
+     différents ("Thrillville - Le Parc en Folie" n'est pas "Thrillville - Off the Rails") :
+       - le jeu n'existe que dans UN pays non anglophone (France, Allemagne...) ;
+       - la traduction anglaise n'existe PAS dans cette langue (sinon un joueur français
+         aurait eu celle-là : la version française est donc un autre jeu) ;
+       - et il n'y a qu'UNE seule traduction anglaise possible. Sinon : null, on ne devine pas. */
+  titreAnglais(titre) {
+    const lui = this.jeux.find(j => j.titre === titre);
+    if (!lui) return null;
+    const pays = [...new Set(lui.versions.map(v => v.region))];
+    const langue = LANGUE_DU_PAYS[pays[0]];
+    if (pays.length !== 1 || !langue) return null;
+    const anglais = this.traductions(titre).filter(j =>
+      j.versions.some(v => /USA|Europe|UK|Australia/.test(v.region)) &&
+      !j.versions.some(v => v.region === pays[0] || v.tags.some(t => t.split(",").includes(langue))));
+    return anglais.length === 1 ? anglais[0].titre : null;
   }
 };
 
 /* ---------- Petites fonctions utilitaires ---------- */
+
+// Le code de langue écrit dans les noms de fichiers ("(En,Fr,De)") pour chaque pays
+const LANGUE_DU_PAYS = { France: "Fr", Germany: "De", Spain: "Es", Italy: "It", Netherlands: "Nl", Sweden: "Sv", Portugal: "Pt" };
 
 // fetch + vérification + conversion en objet JS
 async function lireJSON(url) {

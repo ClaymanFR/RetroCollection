@@ -586,7 +586,26 @@ select.champ option { background: var(--option-fond, #0c1230); }
 .detail__scene:active { cursor: grabbing; }
 .detail__scene .boitier { animation: flotter 5s ease-in-out infinite; }
 .astuce { grid-area: astuce; margin: 0; text-align: center; color: var(--gris); font-size: 14px; }
-.detail__boutons { grid-area: boutons; display: flex; justify-content: center; }
+.detail__boutons { grid-area: boutons; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+
+/* Le choix d'une autre jaquette (afficherChoixJaquette dans app.js) */
+.choix-jaquette {
+  margin: 0 0 18px; padding: 12px; border-radius: var(--rayon);
+  background: var(--surface); border: 1px solid var(--bord);
+}
+.choix-jaquette[hidden] { display: none; }
+.choix-jaquette__tete { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.choix-jaquette__tete .lien { padding: 0; }
+.choix-jaquette__vide { margin: 0 0 8px; color: var(--gris); font-size: 14px; }
+.choix-jaquette__liste { display: flex; flex-wrap: wrap; gap: 10px; }
+.choix-jaquette__option {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; width: 88px; padding: 6px;
+  background: none; border: 2px solid transparent; border-radius: 10px; cursor: pointer; color: var(--gris); font: 600 12px var(--titre);
+}
+.choix-jaquette__option img { width: 72px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 4px; background: var(--vignette); }
+.choix-jaquette__option:hover { border-color: var(--bord); color: var(--texte); }
+.choix-jaquette__option.actif { border-color: var(--cyan); color: var(--texte); }
+.choix-jaquette__option:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .fiche { grid-area: fiche; align-self: center; }
 .fiche h2 { font-size: clamp(26px, 3vw, 36px); margin: 0 40px 22px 0; text-wrap: balance; }
 .fiche .sortie { margin: -12px 0 18px; color: var(--gris); }

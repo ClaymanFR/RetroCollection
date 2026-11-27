@@ -78,8 +78,24 @@ const Igdb = {
       body: { console: consoleId, titres: titres.map(titrePourIgdb) }
     });
     if (error || !data?.resultats) throw new Error(data?.erreur || error?.message || "réponse vide");
+    const trouves = data.resultats.map(r => r.jeu);
+
+    // Deuxième chance pour les titres traduits : IGDB connaît surtout les noms anglais.
+    // Le catalogue sait que "La Revanche des Sith" est la version française de
+    // "Revenge of the Sith" : on redemande avec le titre anglais.
+    if (consoleId === Machine.id && Catalogue.pret) {
+      const essais = titres.map((t, i) => trouves[i] ? null : Catalogue.titreAnglais(t))
+        .map((anglais, i) => anglais && { i, anglais }).filter(Boolean);
+      if (essais.length) {
+        const rep = await Compte.client.functions.invoke("igdb", {
+          body: { console: consoleId, titres: essais.map(e => titrePourIgdb(e.anglais)) }
+        });
+        rep.data?.resultats?.forEach((r, k) => { if (r.jeu) trouves[essais[k].i] = r.jeu; });
+      }
+    }
+
     const cache = this.cache(consoleId);
-    data.resultats.forEach((r, i) => { cache[normaliser(titres[i])] = { jeu: r.jeu, le: Date.now() }; });
+    titres.forEach((t, i) => { cache[normaliser(t)] = { jeu: trouves[i], le: Date.now() }; });
     this.sauverCache(consoleId);
   },
 

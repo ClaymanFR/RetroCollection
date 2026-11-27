@@ -133,9 +133,11 @@
       <p class="astuce">Glisse pour tourner le boîtier</p>
       <div class="detail__boutons">
         <button class="btn" id="btn-retourner">↻ Retourner</button>
+        <button class="btn btn--discret" id="btn-jaquette" title="Choisir une autre jaquette (autre région ou autre langue)">🖼 Changer la jaquette</button>
       </div>
 
       <form class="fiche" id="form-detail">
+        <div class="choix-jaquette" id="choix-jaquette" hidden><!-- rempli par afficherChoixJaquette() (app.js) --></div>
         <h2 id="detail-titre"></h2>
         <p class="sortie" id="detail-sortie" hidden></p>
         <div id="detail-igdb"><!-- genres, éditeur, note… venus d'IGDB (js/igdb.js) --></div>

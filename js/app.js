@@ -258,13 +258,8 @@ function ouvrirDetail(id) {
   if (!jeu) return;
   etat.jeuOuvert = id;
 
-  const scene = $("detail-scene");
-  scene.innerHTML = "";
-  const boitier = creerBoitier(jeu, true);   // true = fiche détaillée : on charge aussi l'image du dos
-  boitier.classList.add("boitier--grand");
-  scene.appendChild(boitier);
-  etat.rotation = activerRotation(scene, boitier);
-
+  dessinerBoitierDetail(jeu);
+  $("choix-jaquette").hidden = true;
   $("detail-titre").textContent = jeu.titre;
   const sortie = DatesSortie.de(jeu.titre, jeu.region);   // null si on ne la connaît pas
   $("detail-sortie").textContent = sortie ? "Sortie : " + DatesSortie.affichable(sortie) : "";
@@ -275,6 +270,71 @@ function ouvrirDetail(id) {
   $("confirmation").hidden = true;
   ouvrirFenetre("fenetre-detail");
 }
+
+// Le grand boîtier 3D de la fiche (redessiné aussi quand on change de jaquette)
+function dessinerBoitierDetail(jeu) {
+  const scene = $("detail-scene");
+  scene.innerHTML = "";
+  const boitier = creerBoitier(jeu, true);   // true = fiche détaillée : on charge aussi l'image du dos
+  boitier.classList.add("boitier--grand");
+  scene.appendChild(boitier);
+  etat.rotation = activerRotation(scene, boitier);
+}
+
+/* "Changer la jaquette" : le dépôt d'images a parfois une erreur (la jaquette "France" de
+   Star Wars Episode III est en fait l'allemande). On propose toutes les jaquettes du même
+   jeu : ses autres régions, et ses traductions (Catalogue.traductions). Choisir une
+   jaquette change le champ "fichier" du jeu : la tranche et le dos suivent. */
+function afficherChoixJaquette() {
+  const jeu = Collection.trouver(etat.jeuOuvert);
+  const zone = $("choix-jaquette");
+  if (!jeu) return;
+  if (!Catalogue.pret) {
+    zone.innerHTML = `<p class="choix-jaquette__vide">Le catalogue est encore en cours de chargement…</p>`;
+    zone.hidden = false;
+    return;
+  }
+  const lui = Catalogue.jeux.find(j => j.titre === jeu.titre);
+  const options = [];
+  for (const j of [lui, ...Catalogue.traductions(jeu.titre)].filter(Boolean)) {
+    for (const v of j.versions) options.push({ fichier: v.fichier, region: v.region, titre: j.titre });
+  }
+  if (jeu.fichier && !options.some(o => o.fichier === jeu.fichier)) {
+    options.unshift({ fichier: jeu.fichier, region: jeu.region || "", titre: jeu.titre });
+  }
+
+  zone.innerHTML = `
+    <div class="choix-jaquette__tete">
+      <strong>Choisis une jaquette</strong>
+      <button type="button" class="lien" data-fermer-choix>Fermer</button>
+    </div>
+    ${options.length > 1 ? "" : `<p class="choix-jaquette__vide">Pas d'autre jaquette dans le catalogue pour ce jeu.</p>`}
+    <div class="choix-jaquette__liste">
+      ${options.map(o => `
+        <button type="button" class="choix-jaquette__option${o.fichier === jeu.fichier ? " actif" : ""}" data-fichier="${esc(o.fichier)}"
+                title="${esc(o.titre + " (" + o.region + ")")}">
+          <img src="${esc(Catalogue.urlJaquette(o.fichier))}" alt="" loading="lazy">
+          <span>${esc(o.region)}</span>
+        </button>`).join("")}
+    </div>`;
+  zone.hidden = false;
+}
+
+$("btn-jaquette").addEventListener("click", () => {
+  if ($("choix-jaquette").hidden) afficherChoixJaquette();
+  else $("choix-jaquette").hidden = true;
+});
+$("choix-jaquette").addEventListener("click", e => {
+  if (e.target.closest("[data-fermer-choix]")) { $("choix-jaquette").hidden = true; return; }
+  const option = e.target.closest("[data-fichier]");
+  if (!option) return;
+  Collection.modifier(etat.jeuOuvert, { fichier: option.dataset.fichier });
+  const jeu = Collection.trouver(etat.jeuOuvert);
+  dessinerBoitierDetail(jeu);
+  afficherChoixJaquette();   // pour montrer la nouvelle jaquette sélectionnée
+  afficherCollection();
+  notifier("Jaquette changée");
+});
 
 $("form-detail").addEventListener("submit", e => {
   e.preventDefault(); // sinon le navigateur recharge la page
