@@ -65,14 +65,18 @@ const Machine = {
 
   /* Change de console et s'en souvient pour la prochaine visite */
   definir(id) {
-    if (!CONSOLES[id]) return;
+    if (!estUneConsole(id)) return;
     this.id = id;
     try { localStorage.setItem("suiviPs2.console", id); } catch (e) { /* tant pis */ }
   }
 };
 
+// Est-ce bien une de NOS consoles ? (Object.hasOwn et pas CONSOLES[id] : CONSOLES["constructor"]
+// existe aussi, comme sur tout objet JavaScript, et ferait planter la page)
+const estUneConsole = id => typeof id === "string" && Object.hasOwn(CONSOLES, id);
+
 // Au chargement de la page : on reprend la console de la dernière visite
 try {
   const derniere = localStorage.getItem("suiviPs2.console");
-  if (CONSOLES[derniere]) Machine.id = derniere;
+  if (estUneConsole(derniere)) Machine.id = derniere;
 } catch (e) { /* localStorage inaccessible : on reste sur la PS2 */ }

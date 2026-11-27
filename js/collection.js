@@ -63,7 +63,15 @@ const Collection = {
   sauver() {
     // enregistrerListe (synchro.js) écrit dans le localStorage ET note ce qui a changé,
     // pour l'envoyer à la base en ligne si tu es connecté
-    enregistrerListe("collection", Machine.id, this.jeux);
+    try {
+      enregistrerListe("collection", Machine.id, this.jeux);
+    } catch (e) {
+      // Pas pu enregistrer (stockage plein) : on revient à ce qui est vraiment enregistré,
+      // pour que la page ne montre pas un jeu qui disparaîtrait au prochain rechargement
+      this.charger();
+      notifier("Pas pu enregistrer : " + e.message + ". Exporte ta collection pour la mettre à l'abri.");
+      throw e;
+    }
   },
 
   ajouter(jeu) {

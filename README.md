@@ -268,6 +268,13 @@ curl -sL https://cdn.jsdelivr.net/npm/@supabase/supabase-js@VERSION/dist/umd/sup
 
 **8. Les secrets.** Aucun secret dans le code ni dans l'historique Git (vérifié). L'URL Supabase et la clé *publishable* sont faites pour être publiques.
 
+**Deuxième relecture (28 novembre 2026, plus tard).**
+- **La CSP n'autorise plus tout jsDelivr**, seulement *le* fichier de Supabase (son adresse complète). Avant, un pirate qui aurait réussi à glisser une balise `<script>` aurait pu charger n'importe quel paquet publié sur ce CDN, y compris le sien. **Pour changer de version de Supabase**, il faut donc modifier l'adresse à **deux** endroits : la CSP et la balise `<script>` (et recalculer l'empreinte).
+- **Le stockage plein.** Le navigateur ne garde qu'environ 5 Mo par site. Avant, si l'écriture échouait, la file d'attente notait quand même le changement. Pour une suppression ratée, la base en ligne aurait alors effacé un jeu qui était toujours là. Maintenant, `enregistrerListe()` écrit d'abord la liste, et ne remplit la file qu'**après** une écriture réussie. S'il manque de la place, les caches IGDB (qui se re-remplissent tout seuls) sont vidés. Si ça ne suffit pas, un message le dit et la page revient à ce qui est vraiment enregistré. Le cache IGDB jette aussi ses entrées périmées, pour ne pas grossir sans fin.
+- **IGDB : des infos décalées.** Un titre qui devenait vide une fois nettoyé (un jeu appelé « Platinum »…) était ignoré par la fonction. Les réponses suivantes étaient alors attribuées au mauvais jeu. Le site n'envoie plus de titre vide, et refuse une réponse qui n'a pas autant de résultats que de titres demandés.
+- **La synchronisation** ne mélange plus à ta collection les jeux lus pour un compte dont on s'est déconnecté pendant la lecture. La déconnexion attend aussi la fin d'un envoi déjà en route.
+- **Petits bugs** : un titre fait seulement d'espaces n'est plus accepté à l'ajout manuel. La date d'achat au dos du boîtier n'affiche plus la veille sur les ordinateurs à l'heure d'Amérique. Un cache du catalogue abîmé ne bloque plus le chargement (même « Réessayer » relisait le même cache). Une sauvegarde `.json` sans wishlist ne vide plus la tienne. Un fichier de plus de 5 Mo est refusé. Une console au nom piégé (`constructor`) est refusée (`estUneConsole()` dans `consoles.js`).
+
 **Ce qui reste à savoir :**
 - quand on se déconnecte, la collection **reste dans le navigateur** (c'est voulu, pour ne jamais perdre de jeux). Sur un ordinateur partagé, quelqu'un pourrait la voir avec F12 ;
 - GitHub Pages ne permet pas d'interdire l'affichage du site dans une autre page (*clickjacking*). Le risque est faible ici : aucune action dangereuse ne se fait en un clic ;

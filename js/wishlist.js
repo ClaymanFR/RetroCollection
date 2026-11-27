@@ -38,7 +38,13 @@ const Wishlist = {
   },
 
   sauver() {
-    enregistrerListe("wishlist", Machine.id, this.items);   // localStorage + envoi en ligne (synchro.js)
+    try {
+      enregistrerListe("wishlist", Machine.id, this.items);   // localStorage + envoi en ligne (synchro.js)
+    } catch (e) {
+      this.charger();   // même chose que Collection.sauver (collection.js)
+      notifier("Pas pu enregistrer : " + e.message + ". Exporte ta collection pour la mettre à l'abri.");
+      throw e;
+    }
     etat.souhaitsModifies = true;   // app.js redessinera la page principale (jeux grisés) à la fermeture de la fenêtre
   },
 

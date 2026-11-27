@@ -53,11 +53,30 @@ function lireJson(cle, defaut) {
 const lireListe = cle => lireJson(cle, []);
 
 /* Enregistre une liste (collection ou wishlist d'une console) ET note ce qui a changé.
-   C'est la seule porte d'entrée pour écrire tes jeux dans le localStorage. */
+   C'est la seule porte d'entrée pour écrire tes jeux dans le localStorage.
+   L'ORDRE compte : on écrit d'abord la liste, et on ne met les changements dans la file
+   qu'une fois l'écriture réussie. Si le localStorage est plein, l'écriture échoue : sans cet
+   ordre, la file dirait "ce jeu a disparu" alors qu'il est toujours là, et la base en ligne
+   le supprimerait. */
 function enregistrerListe(table, consoleId, items) {
   const cle = Machine.cle(table, consoleId);
-  Synchro.noterDifferences(table, consoleId, lireListe(cle), items);
-  localStorage.setItem(cle, JSON.stringify(items));
+  const changements = Synchro.differences(table, consoleId, lireListe(cle), items);
+  ecrireAvecPlace(cle, JSON.stringify(items));
+  Synchro.mettreEnAttente(changements);
+}
+
+/* Écrit dans le localStorage. S'il est plein (environ 5 Mo par site), on vide d'abord les
+   caches IGDB : ils ne servent qu'à aller plus vite et se re-remplissent tout seuls. Si ça ne
+   suffit toujours pas, on prévient avec une erreur claire (tes jeux, eux, ne sont jamais effacés). */
+function ecrireAvecPlace(cle, texte) {
+  try {
+    localStorage.setItem(cle, texte);
+  } catch (e) {
+    for (const id of Object.keys(CONSOLES)) localStorage.removeItem(Machine.cle("igdb", id));
+    if (typeof Igdb !== "undefined") Igdb._caches = {};
+    try { localStorage.setItem(cle, texte); }
+    catch (e2) { throw new Error("plus de place dans le stockage du navigateur"); }
+  }
 }
 
 /* "L'empreinte" d'un jeu : tous ses champs, dans l'ordre alphabétique (pour que l'ordre
@@ -139,34 +158,39 @@ const Synchro = {
   compteLu: null,       // l'id du compte pour lequel "pret" est vrai
 
   attente() { return lireJson(CLE_ATTENTE, {}); },
-  sauverAttente(a) { localStorage.setItem(CLE_ATTENTE, JSON.stringify(a)); },
+  sauverAttente(a) { ecrireAvecPlace(CLE_ATTENTE, JSON.stringify(a)); },
 
-  /* Compare l'ancienne et la nouvelle liste, et met dans la file ce qui a changé */
-  noterDifferences(table, consoleId, avant, apres) {
+  /* Compare l'ancienne et la nouvelle liste et renvoie ce qui a changé (sans encore rien
+     mettre dans la file : voir enregistrerListe). Les jeux nouveaux ou modifiés reçoivent
+     leur date de modification ici, AVANT d'être écrits dans le localStorage. */
+  differences(table, consoleId, avant, apres) {
     const avantParId = new Map(avant.map(j => [j.id, empreinte(j)]));
     const presents = new Set();
     const maintenant = Date.now();
-    const attente = this.attente();
-    let change = false;
+    const changements = [];
 
     for (const j of apres) {
       presents.add(j.id);
       if (avantParId.get(j.id) !== empreinte(j)) {        // nouveau, ou modifié
         j.modifieLe = maintenant;
-        attente[table + ":" + j.id] = { table, console: consoleId, id: j.id, supprime: false, le: maintenant };
-        change = true;
+        changements.push({ table, console: consoleId, id: j.id, supprime: false, le: maintenant });
       }
     }
     for (const id of avantParId.keys()) {
       if (!presents.has(id)) {                              // disparu : supprimé
-        attente[table + ":" + id] = { table, console: consoleId, id, supprime: true, le: maintenant };
-        change = true;
+        changements.push({ table, console: consoleId, id, supprime: true, le: maintenant });
       }
     }
-    if (change) {
-      this.sauverAttente(attente);
-      this.programmerEnvoi();
-    }
+    return changements;
+  },
+
+  /* Met les changements dans la file d'attente, et programme leur envoi */
+  mettreEnAttente(changements) {
+    if (!changements.length) return;
+    const attente = this.attente();
+    for (const c of changements) attente[c.table + ":" + c.id] = c;
+    this.sauverAttente(attente);
+    this.programmerEnvoi();
   },
 
   /* On attend un peu avant d'envoyer : si tu tapes une note, on n'envoie pas une requête par lettre */
@@ -264,6 +288,13 @@ const Synchro = {
     try {
       const lues = await Promise.all(TABLES.map(t => this.toutLire(t)));
       const lignes = { collection: lues[0], wishlist: lues[1] };
+      // Déconnecté (ou changé de compte) pendant qu'on attendait la base : ces lignes ne sont
+      // plus celles du compte connecté, on ne les mélange surtout pas avec cet appareil
+      if (Compte.utilisateur?.id !== u.id) {
+        this.enCours = false;
+        if (Compte.utilisateur) this.synchroniser();
+        return;
+      }
 
       // À qui sont les données de cet appareil ? (lu APRÈS la requête : si tu as modifié
       // un jeu pendant qu'on attendait la base, la modification est bien prise en compte)
@@ -291,7 +322,7 @@ const Synchro = {
           const enLigne = lignes[table].filter(l => l.console === consoleId);
           const texte = JSON.stringify(this.fusionner(table, consoleId, local, enLigne, attente));
           if (texte !== localStorage.getItem(cle)) {
-            localStorage.setItem(cle, texte);   // écrit directement : ce n'est pas un changement à renvoyer
+            ecrireAvecPlace(cle, texte);   // écrit directement : ce n'est pas un changement à renvoyer
             changePage = true;
           }
         }
@@ -375,6 +406,8 @@ const Synchro = {
 
   /* Avant de se déconnecter : on essaie d'envoyer ce qui attend encore */
   async avantDeconnexion() {
+    // Un envoi est peut-être déjà en route : on le laisse finir (10 secondes au plus)
+    for (let i = 0; this.enCours && i < 100; i++) await new Promise(r => setTimeout(r, 100));
     clearTimeout(this.minuterie);
     await this.envoyer();
     return Object.keys(this.attente()).length === 0;

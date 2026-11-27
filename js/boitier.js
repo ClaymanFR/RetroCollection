@@ -185,7 +185,10 @@ const ETATS_COURTS = { "complet": "Complet", "sans-notice": "Sans notice", "loos
    Le fond est une capture d'écran du jeu (voir gererFondDos). */
 function htmlDos(jeu, avecFond = false) {
   const prix = jeu.prix != null && jeu.prix !== "" ? Number(jeu.prix).toFixed(2).replace(".", ",") + " €" : "—";
-  const date = jeu.dateAchat ? new Date(jeu.dateAchat).toLocaleDateString("fr-FR") : "—";
+  // "2025-08-14" seul serait lu comme minuit à Londres (UTC) : affiché la veille au Québec ou
+  // aux Antilles. Avec "T00:00", c'est minuit à l'heure de ton ordinateur.
+  const jour = dateValide(jeu.dateAchat) ? new Date(jeu.dateAchat + "T00:00") : null;
+  const date = jour ? jour.toLocaleDateString("fr-FR") : "—";
   const standard = standardVideo(jeu.region);
   const fond = avecFond && jeu.fichier
     ? `<img class="dos__fond" src="${esc(Catalogue.urlCapture(jeu.fichier))}" alt="" draggable="false">`

@@ -194,7 +194,11 @@ async function lireJSON(url) {
 function lireCache(id) {
   try {
     const donnees = JSON.parse(localStorage.getItem(Machine.cle("catalogue", id)));
-    if (donnees && Date.now() - donnees.date < DUREE_CACHE) return donnees;
+    // Un cache abîmé ferait échouer le chargement à CHAQUE visite (même "Réessayer" relirait
+    // le même cache) : on vérifie qu'il a la bonne forme, sinon on redemande à GitHub
+    const valide = donnees && typeof donnees.branche === "string" && Array.isArray(donnees.fichiers) &&
+                   donnees.fichiers.every(f => typeof f === "string");
+    if (valide && Date.now() - donnees.date < DUREE_CACHE) return donnees;
   } catch (e) { /* cache absent ou abîmé */ }
   return null;
 }

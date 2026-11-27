@@ -31,7 +31,13 @@ const Igdb = {
   },
 
   sauverCache(consoleId) {
-    try { localStorage.setItem(Machine.cle("igdb", consoleId), JSON.stringify(this.cache(consoleId))); }
+    // On en profite pour jeter ce qui est périmé : sinon le cache grossirait sans fin
+    // et finirait par prendre la place de ta collection dans le localStorage (5 Mo en tout)
+    const cache = this.cache(consoleId);
+    for (const [cle, e] of Object.entries(cache)) {
+      if (!e || !(Date.now() - e.le < (e.jeu ? 90 : 7) * JOUR)) delete cache[cle];
+    }
+    try { localStorage.setItem(Machine.cle("igdb", consoleId), JSON.stringify(cache)); }
     catch (e) { /* localStorage plein : on garde au moins en mémoire */ }
   },
 
@@ -74,11 +80,15 @@ const Igdb = {
   },
 
   async _demander(titres, consoleId) {
+    // "|| t" : un titre qui deviendrait vide (un jeu appelé "Platinum"...) serait ignoré par la
+    // fonction, et toutes les réponses suivantes seraient décalées d'un cran (les infos d'un
+    // jeu attribuées au suivant). On envoie donc toujours un titre non vide.
     const { data, error } = await Compte.client.functions.invoke("igdb", {
-      body: { console: consoleId, titres: titres.map(titrePourIgdb) }
+      body: { console: consoleId, titres: titres.map(t => titrePourIgdb(t) || t) }
     });
     if (error || !data?.resultats) throw new Error(data?.erreur || error?.message || "réponse vide");
-    const trouves = data.resultats.map(r => r.jeu);
+    if (data.resultats.length !== titres.length) throw new Error("réponse incomplète");
+    const trouves = data.resultats.map(r => r.jeu ?? null);
 
     // Deuxième chance pour les titres traduits : IGDB connaît surtout les noms anglais.
     // Le catalogue sait que "La Revanche des Sith" est la version française de
@@ -88,9 +98,12 @@ const Igdb = {
         .map((anglais, i) => anglais && { i, anglais }).filter(Boolean);
       if (essais.length) {
         const rep = await Compte.client.functions.invoke("igdb", {
-          body: { console: consoleId, titres: essais.map(e => titrePourIgdb(e.anglais)) }
+          body: { console: consoleId, titres: essais.map(e => titrePourIgdb(e.anglais) || e.anglais) }
         });
-        rep.data?.resultats?.forEach((r, k) => { if (r.jeu) trouves[essais[k].i] = r.jeu; });
+        const res = rep.data?.resultats;
+        if (Array.isArray(res) && res.length === essais.length) {
+          res.forEach((r, k) => { if (r.jeu) trouves[essais[k].i] = r.jeu; });
+        }
       }
     }
 

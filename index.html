@@ -8,15 +8,17 @@
        charger du code, des images, des polices... Tout le reste est BLOQUÉ. Si un jour un pirate
        arrivait à glisser un <script> dans la page (une faille XSS), le navigateur refuserait de
        l'exécuter. C'est une deuxième barrière, en plus de esc().
-         script-src  : nos fichiers, la bibliothèque Supabase (jsDelivr), et le petit script que
-                       Live Server ajoute pour recharger la page (autorisé par son empreinte sha256)
+         script-src  : nos fichiers, LE fichier de la bibliothèque Supabase (son adresse exacte, pas
+                       tout jsDelivr : sinon un pirate pourrait charger n'importe quel paquet publié
+                       sur ce CDN, y compris le sien), et le petit script que Live Server ajoute pour
+                       recharger la page (autorisé par son empreinte sha256)
          connect-src : à qui le JavaScript peut parler (GitHub, Supabase, Live Server)
          img-src     : les jaquettes (GitHub), IGDB, la photo du compte Google
        Si tu ajoutes un nouveau service, il faudra l'ajouter ici (sinon il sera bloqué :
        regarde la console F12, le navigateur dit ce qu'il a bloqué). -->
   <meta http-equiv="Content-Security-Policy" content="
     default-src 'self';
-    script-src 'self' https://cdn.jsdelivr.net 'sha256-vvt4KWwuNr51XfE5m+hzeNEGhiOfZzG97ccfqGsPwvE=';
+    script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js 'sha256-vvt4KWwuNr51XfE5m+hzeNEGhiOfZzG97ccfqGsPwvE=';
     style-src 'self' https://fonts.googleapis.com;
     font-src https://fonts.gstatic.com;
     img-src 'self' https://raw.githubusercontent.com https://images.igdb.com https://*.googleusercontent.com;
@@ -277,7 +279,7 @@
        SÉCURITÉ : la version est FIXÉE (2.119.2) et "integrity" est l'empreinte du fichier. Si le CDN
        était piraté et servait un autre fichier, l'empreinte ne correspondrait plus et le navigateur
        refuserait de l'exécuter (ce fichier a accès à ta connexion). Pour changer de version, il faut
-       recalculer l'empreinte (voir README, section 20). -->
+       recalculer l'empreinte ET changer l'adresse dans la CSP, en haut de ce fichier (voir README, section 20). -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"
           integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ"
           crossorigin="anonymous" defer></script>

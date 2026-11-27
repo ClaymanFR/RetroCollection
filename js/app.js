@@ -553,8 +553,11 @@ $("btn-retour").addEventListener("click", () => {
 $("form-ajout").addEventListener("submit", e => {
   e.preventDefault();
   const version = etat.choix?.versions.find(v => v.fichier === etat.fichierChoisi);
+  // "required" laisse passer un titre fait seulement d'espaces : on vérifie après le nettoyage
+  const titre = etat.choix ? etat.choix.titre : texteValide($("titre-manuel").value, LIMITES.titre);
+  if (!titre) { $("titre-manuel").value = ""; $("titre-manuel").focus(); return; }
   const nouveau = Collection.ajouter({
-    titre: etat.choix ? etat.choix.titre : texteValide($("titre-manuel").value, LIMITES.titre),
+    titre,
     fichier: etat.fichierChoisi,
     region: version ? version.region : "",
     ...lireChamps(e.target)   // "..." = on recopie tous les champs du formulaire ici
@@ -700,7 +703,7 @@ function majLogo() {
 }
 
 function changerConsole(id) {
-  if (!CONSOLES[id] || id === Machine.id) return;
+  if (!estUneConsole(id) || id === Machine.id) return;
   fermerFenetres();
   Machine.definir(id);
   appliquerMachine();

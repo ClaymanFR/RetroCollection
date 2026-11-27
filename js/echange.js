@@ -195,15 +195,20 @@ function lireJsonImport(texte) {
   try { donnees = JSON.parse(texte); }
   catch (e) { throw new Error("ce fichier .json est abîmé ou n'est pas une sauvegarde"); }
   const consoles = {};
-  if (donnees && donnees.consoles) {                          // format actuel (version 2)
+  // estUneConsole (consoles.js) et pas CONSOLES[id] : un fichier piégé avec une console
+  // "constructor" passerait le test CONSOLES[id] (ce nom existe sur tous les objets JS)
+  const consoleConnue = estUneConsole;
+  if (donnees && donnees.consoles && typeof donnees.consoles === "object") {   // format actuel (version 2)
     for (const id of Object.keys(donnees.consoles)) {
-      if (!CONSOLES[id]) continue;
-      consoles[id] = { jeux: jeuxValides(donnees.consoles[id]?.jeux), wishlist: jeuxValides(donnees.consoles[id]?.wishlist, true) };
+      if (!consoleConnue(id)) continue;
+      const c = donnees.consoles[id] || {};
+      // Pas de liste "wishlist" dans le fichier : on garde la tienne (null), au lieu de la vider
+      consoles[id] = { jeux: jeuxValides(c.jeux), wishlist: Array.isArray(c.wishlist) ? jeuxValides(c.wishlist, true) : null };
     }
   } else if (Array.isArray(donnees)) {                        // tout premier format : un tableau, = PS2
     consoles.ps2 = { jeux: jeuxValides(donnees), wishlist: null };
   } else if (donnees && Array.isArray(donnees.jeux)) {        // format { console, jeux, wishlist }
-    const id = CONSOLES[donnees.console] ? donnees.console : "ps2";
+    const id = consoleConnue(donnees.console) ? donnees.console : "ps2";
     consoles[id] = { jeux: jeuxValides(donnees.jeux), wishlist: Array.isArray(donnees.wishlist) ? jeuxValides(donnees.wishlist, true) : null };
   }
   if (!Object.keys(consoles).length) throw new Error("ce fichier n'est pas une sauvegarde valide");
@@ -423,8 +428,16 @@ $("input-importer").addEventListener("change", async e => {
   const fichier = e.target.files[0];
   if (!fichier) return;
   try {
+    // Le navigateur ne garde que 5 Mo environ pour tout le site : un fichier plus gros ne
+    // tiendrait pas (et un fichier énorme, ou piégé, bloquerait la page en le lisant)
+    if (fichier.size > 5 * 1024 * 1024) throw new Error("fichier trop gros (5 Mo au maximum)");
     appliquerImport(lireImport(await fichier.text(), fichier.name));
   } catch (err) {
+    // Si l'écriture a échoué au milieu, on relit ce qui est VRAIMENT enregistré
+    Collection.charger();
+    Wishlist.charger();
+    afficherCollection();
+    rafraichirWishlist();
     notifier("Import impossible : " + err.message);
   }
   e.target.value = ""; // pour pouvoir réimporter le même fichier
