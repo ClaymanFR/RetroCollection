@@ -128,3 +128,14 @@ create trigger limiter_collection before insert on public.collection
 drop trigger if exists limiter_wishlist on public.wishlist;
 create trigger limiter_wishlist before insert on public.wishlist
   for each row execute function public.limiter_nombre_de_jeux();
+
+-- ============ LE "RÉVEIL" : empêcher la mise en pause du projet ============
+-- L'offre gratuite de Supabase met le projet en pause après 7 jours sans activité.
+-- Une tâche GitHub Actions (.github/workflows/reveil-supabase.yml) appelle cette fonction
+-- tous les 3 jours : ça fait une petite requête dans la base, et le projet reste éveillé.
+-- SÉCURITÉ : la fonction répond juste 1. Elle ne lit AUCUNE table : même un inconnu qui
+-- l'appelle (elle est ouverte à "anon", les visiteurs non connectés) n'apprend rien.
+create or replace function public.ping() returns integer
+language sql stable set search_path = '' as $$ select 1 $$;
+revoke all on function public.ping() from public;
+grant execute on function public.ping() to anon, authenticated;

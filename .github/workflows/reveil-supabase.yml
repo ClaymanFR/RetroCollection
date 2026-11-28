@@ -1,0 +1,47 @@
+# =====================================================================
+# reveil-supabase.yml — garde le projet Supabase éveillé
+# ---------------------------------------------------------------------
+# L'offre gratuite de Supabase met le projet en pause après 7 jours sans
+# activité (la connexion et la synchro ne marchent plus jusqu'à "Restore").
+# Cette tâche GitHub Actions tourne toute seule TOUS LES 3 JOURS et fait une
+# mini-requête à la base : la fonction ping() (voir supabase/schema.sql),
+# qui répond juste 1.
+#
+# Aucun secret ici : l'adresse du projet et la clé "publishable" sont
+# publiques (elles sont déjà dans js/compte.js).
+#
+# Pour la lancer à la main (pour tester) : onglet "Actions" du dépôt →
+# "Réveil Supabase" → "Run workflow".
+# Si elle échoue (projet déjà en pause, fonction absente...), GitHub t'envoie
+# un e-mail.
+# ⚠ Sur un dépôt public, GitHub désactive les tâches programmées après
+# 60 jours sans commit : un e-mail prévient, il suffit de cliquer sur
+# "Enable workflow" dans l'onglet Actions (ou de faire un git push).
+# =====================================================================
+
+name: Réveil Supabase
+
+on:
+  schedule:
+    # Format "cron" : minute heure jour-du-mois mois jour-de-la-semaine (heure de Londres, UTC).
+    # "*/3" dans le jour du mois = le 1er, le 4, le 7... de chaque mois, à 6 h 17.
+    # (6 h 17 et pas 6 h 00 : à l'heure pile, GitHub est très chargé et prend du retard.)
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:   # permet aussi de la lancer à la main
+
+permissions: {}   # cette tâche n'a besoin d'aucun droit sur le dépôt
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Appeler la fonction ping() de la base
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 30 \
+            -X POST "https://lizjromsueumesqiqhdz.supabase.co/rest/v1/rpc/ping" \
+            -H "apikey: sb_publishable_eLl80XA0icvklv_CPtdz0w_9xY9s_1i" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo
+          echo "Supabase est réveillé."

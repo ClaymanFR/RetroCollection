@@ -17,6 +17,8 @@ La CSP d'`index.html` n'a pas besoin de changer : elle autorise `'self'`, c'est-
 
 Sur l'écran de connexion, Google affiche « Accéder à l'application …supabase.co » au lieu de « RetroCollection ». C'est normal : Google n'affiche le nom qu'après une vérification de la marque, impossible sans un domaine personnalisé chez Supabase (payant).
 
+**Le « réveil » de Supabase.** L'offre gratuite met le projet en pause après 7 jours sans activité. La tâche GitHub Actions `.github/workflows/reveil-supabase.yml` appelle tous les 3 jours la fonction `ping()` de la base (définie dans `schema.sql`, elle répond juste 1 et ne lit aucune table) : le projet reste éveillé. On peut la lancer à la main depuis l'onglet *Actions* → *Réveil Supabase* → *Run workflow*. Si elle échoue, GitHub envoie un e-mail. Attention : GitHub désactive les tâches programmées d'un dépôt public après 60 jours sans commit. Un e-mail prévient, et il suffit de cliquer sur *Enable workflow* (ou de faire un `git push`).
+
 Les règles de confidentialité sont dans `confidentialite.html` (Google les demande, le RGPD aussi). Mets-les à jour si le site se met à utiliser de nouvelles données ou un nouveau service.
 
 ## Lancer le site sur ton ordinateur (pour faire des essais)
