@@ -991,3 +991,14 @@ select.champ option { background: var(--option-fond, #0c1230); }
 .reco-carte__ok { flex: 1; text-align: center; color: var(--vert); font-weight: 700; font-size: 13px; padding: 7px 0; }
 .reco-carte--fait .reco-carte__image { opacity: 0.6; }
 .reco__plus { align-self: center; }
+
+/* ---------- 10. Page de texte (confidentialite.html) et pied de page ---------- */
+.page-texte { background: linear-gradient(180deg, #0a1440, var(--nuit) 420px); }
+.page-texte__contenu { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+.page-texte h1 { font-size: 32px; margin: 18px 0 6px; }
+.page-texte h2 { font-size: 20px; margin: 30px 0 8px; color: var(--cyan); }
+.page-texte p, .page-texte li { color: var(--texte); }
+.page-texte ul { padding-left: 22px; }
+.page-texte a, .pied a { color: var(--cyan); }
+.page-texte__date { color: var(--gris); font-size: 14px; margin-top: 0; }
+.pied { text-align: center; padding: 24px 16px 32px; font-size: 13px; color: var(--gris); }

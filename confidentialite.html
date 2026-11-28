@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Page sans JavaScript : la CSP le dit au navigateur (aucun script autorisé) -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>RetroCollection — Confidentialité</title>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<!--
+  confidentialite.html — les règles de confidentialité du site.
+  Google la demande pour passer la connexion Google en "Production", et c'est
+  aussi une obligation du RGPD (la loi européenne sur les données personnelles) :
+  dire quelles données on garde, pourquoi, et comment les faire effacer.
+  Si le site change (nouveau service, nouvelles données), mets cette page à jour.
+-->
+<body class="page-texte">
+  <main class="page-texte__contenu">
+    <p><a href="./">← Retour à RetroCollection</a></p>
+
+    <h1>Règles de confidentialité</h1>
+    <p class="page-texte__date">Mise à jour : 28 novembre 2026</p>
+
+    <p>RetroCollection est un site personnel et gratuit, sans publicité, pour suivre sa collection de jeux PS2 et Wii.
+       Cette page explique, simplement, quelles données il utilise.</p>
+
+    <h2>Sans te connecter</h2>
+    <p>Ta collection, ta wishlist et tes réglages restent <strong>uniquement dans ton navigateur</strong>
+       (le « localStorage »). Rien n'est envoyé au site. Si tu vides les données de ton navigateur, elles sont effacées :
+       pense à utiliser le bouton « Exporter » pour garder une sauvegarde.</p>
+
+    <h2>Si tu te connectes avec Google</h2>
+    <p>La connexion passe par <strong>Supabase</strong>, le service qui héberge la base de données du site.
+       Google lui transmet seulement :</p>
+    <ul>
+      <li>ton nom et ta photo de profil (affichés en haut de la page) ;</li>
+      <li>ton adresse e-mail ;</li>
+      <li>un identifiant de compte.</li>
+    </ul>
+    <p>Le site n'a <strong>jamais</strong> accès à ton mot de passe Google, ni à tes e-mails, contacts ou fichiers.</p>
+    <p>Une fois connecté, ta collection et ta wishlist (titres, état, statut, prix payé, date d'achat, notes)
+       sont enregistrées dans la base de données, pour les retrouver sur tous tes appareils.
+       Chaque compte ne peut voir et modifier que ses propres jeux.</p>
+
+    <h2>Les infos des jeux (IGDB)</h2>
+    <p>Pour afficher le genre, l'éditeur ou la note d'un jeu, son <strong>titre</strong> est envoyé à
+       <a href="https://www.igdb.com" rel="noopener">IGDB</a> (une base de données de jeux qui appartient à Twitch).
+       Ton nom et ton adresse e-mail ne lui sont pas transmis.</p>
+
+    <h2>Les autres services utilisés</h2>
+    <p>Comme tout site, ces services reçoivent l'adresse IP de ton appareil quand la page les utilise :</p>
+    <ul>
+      <li><strong>GitHub</strong> : héberge le site, et fournit la liste des jeux et les images des jaquettes ;</li>
+      <li><strong>Google Fonts</strong> : les polices d'écriture ;</li>
+      <li><strong>jsDelivr</strong> : fournit la bibliothèque qui sert à la connexion.</li>
+    </ul>
+    <p>Le site n'utilise <strong>aucun outil de statistiques, de publicité ou de pistage</strong>.</p>
+
+    <h2>Ce que le site ne fait pas</h2>
+    <p>Tes données ne sont ni vendues, ni partagées, ni utilisées pour autre chose que faire fonctionner ta collection.</p>
+
+    <h2>Combien de temps ?</h2>
+    <p>Tes jeux restent en ligne tant que ton compte existe. Un jeu que tu supprimes dans le site
+       n'apparaît plus nulle part ; une trace « supprimé » est gardée dans la base pour que tes autres appareils
+       le suppriment aussi.</p>
+
+    <h2>Tes droits</h2>
+    <p>Tu peux à tout moment :</p>
+    <ul>
+      <li><strong>récupérer</strong> toutes tes données avec le bouton « Exporter » (fichier .json, .csv ou .txt) ;</li>
+      <li><strong>modifier ou supprimer</strong> n'importe quel jeu depuis le site ;</li>
+      <li>demander la <strong>suppression complète de ton compte</strong> et de toutes ses données.</li>
+    </ul>
+    <p>Pour une question ou une demande de suppression, écris à l'adresse d'assistance affichée sur l'écran de connexion
+       Google, ou ouvre un ticket sur le <a href="https://github.com/ClaymanFR/RetroCollection/issues" rel="noopener">dépôt GitHub
+       du site</a> (sans y écrire ton adresse e-mail : les tickets sont publics).</p>
+  </main>
+</body>
+</html>
