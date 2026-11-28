@@ -1,13 +1,30 @@
 # RetroCollection — ma collection de jeux (PS2 et Wii)
 
-Un site local pour suivre tes jeux physiques, **PS2 et Wii** : boîtiers en 3D qu'on peut faire tourner et retourner, recherche dans tout le catalogue de la console, fiche de chaque exemplaire (état, prix, statut, notes). Un bouton **PS2 / Wii** en haut de la page change de console : chacune a sa collection, sa wishlist, son catalogue et son thème visuel.
+Un site pour suivre tes jeux physiques, **PS2 et Wii** : boîtiers en 3D qu'on peut faire tourner et retourner, recherche dans tout le catalogue de la console, fiche de chaque exemplaire (état, prix, statut, notes). Un bouton **PS2 / Wii** en haut de la page change de console : chacune a sa collection, sa wishlist, son catalogue et son thème visuel.
 
-## Lancer le site
+## Le site en ligne
 
-Double-clique sur `index.html` : il s'ouvre dans ton navigateur. C'est tout.
-Il faut internet pour la police d'écriture, le catalogue et les images des jaquettes. Ta collection, elle, est enregistrée dans ton navigateur.
+**https://claymanfr.github.io/RetroCollection/** (hébergé gratuitement par **GitHub Pages**).
 
-> Si tu utilises VS Code, l'extension **Live Server** (clic droit → *Open with Live Server*) recharge la page automatiquement à chaque fois que tu modifies un fichier. C'est pratique pour faire des essais.
+Chaque `git push` sur la branche `main` met le site en ligne à jour tout seul, en une ou deux minutes (on peut suivre ça dans l'onglet *Actions* du dépôt). Donc : on essaie d'abord avec Live Server, puis on publie avec `git push`.
+
+**Si l'adresse du site change un jour** (autre nom de dépôt, nom de domaine à toi…), il faut la déclarer à trois endroits, sinon la connexion ou IGDB ne marchera plus :
+1. la liste `ORIGINES` de la fonction IGDB (`supabase/functions/igdb/index.ts`), puis redéployer la fonction ;
+2. Supabase → *Authentication → URL Configuration* : *Site URL* et *Redirect URLs* ;
+3. Google Cloud → *Google Auth Platform → Branding* : page d'accueil, page de confidentialité et domaines autorisés.
+
+La CSP d'`index.html` n'a pas besoin de changer : elle autorise `'self'`, c'est-à-dire « l'adresse où se trouve la page ».
+
+Sur l'écran de connexion, Google affiche « Accéder à l'application …supabase.co » au lieu de « RetroCollection ». C'est normal : Google n'affiche le nom qu'après une vérification de la marque, impossible sans un domaine personnalisé chez Supabase (payant).
+
+Les règles de confidentialité sont dans `confidentialite.html` (Google les demande, le RGPD aussi). Mets-les à jour si le site se met à utiliser de nouvelles données ou un nouveau service.
+
+## Lancer le site sur ton ordinateur (pour faire des essais)
+
+Dans VS Code : clic droit sur `index.html` → *Open with Live Server*. Le site s'ouvre sur `http://127.0.0.1:5500` et se recharge tout seul à chaque fois que tu modifies un fichier.
+Il faut passer par Live Server (et pas un double-clic sur `index.html`) pour que la connexion Google fonctionne.
+
+Attention : chaque adresse a **son propre stockage** dans le navigateur. Ta collection sur `127.0.0.1:5500` et celle sur `github.io` ne sont pas les mêmes… sauf si tu es connecté : la synchronisation les remplit toutes les deux depuis la base en ligne.
 
 ## Comment c'est rangé
 
